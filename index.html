@@ -4,174 +4,191 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
   <title>电子垃圾博物馆 · 3026</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 </head>
-<body class="game-root">
-  <!-- 1. 全屏常驻主世界：Digseum 暖木复古博物馆 -->
+<body class="digseum-root">
+  <!-- 1. 全屏原味 Digseum 博物馆主画布（深炭黑背景 + 白大理石展柱 + 彩色像素小人潮） -->
   <canvas id="museum-canvas"></canvas>
 
-  <!-- 2. 游戏内悬浮 HUD（厚实奶油卡纸 + 深可可描边实体按钮） -->
+  <!-- 2. 原味 Digseum 游戏 HUD -->
   <div id="game-hud" class="game-hud">
-    <!-- 左上角：金币袋计数器 -->
-    <div class="hud-top-left">
-      <div class="coin-counter">
-        <div class="coin-icon">$</div>
-        <div class="coin-info">
-          <div id="hud-credits" class="coin-num">30</div>
-          <div class="coin-sub">
-            <span id="hud-income">+0/秒</span>
-            <span>·</span>
-            <span id="hud-dex">0/24 藏品</span>
-          </div>
-        </div>
-      </div>
-      <div id="hud-synergy-pills" class="hud-synergies"></div>
-    </div>
+    <!-- 左上角：特展羁绊像素提示条（触发时显示） -->
+    <div id="hud-synergy-pills" class="hud-synergies"></div>
 
-    <!-- 右上角：图鉴 + 音效 -->
+    <!-- 右上角：桃红像素按钮 [图鉴] + 静音开关（复刻 Digseum 右上角 Menu） -->
     <div class="hud-top-right">
-      <button id="btn-open-archive" class="wood-btn" title="藏品图鉴">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      <button id="btn-open-archive" class="px-btn px-pink">
         <span>图鉴</span>
+        <span id="hud-dex" class="px-sub-count">0/24</span>
       </button>
-      <button id="btn-sound" class="wood-btn icon-only" title="开关音效">
-        <svg id="ico-snd-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
-        <svg id="ico-snd-off" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>
+      <button id="btn-sound" class="px-btn px-dark px-sq" title="音效开关" aria-label="音效开关">
+        <span id="ico-snd-on">♪</span>
+        <span id="ico-snd-off" class="hidden">✕</span>
       </button>
     </div>
 
-    <!-- 底部悬浮游戏操作组（Digseum 实体大按钮） -->
-    <div class="hud-bottom-dock">
-      <button id="btn-open-tree" class="dock-btn green">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M9.8 10.2L6.5 7.5M14.2 10.2l3.3-2.7M9.8 13.8l-3.3 2.7M14.2 13.8l3.3 2.7"/></svg>
-        <span>升级树</span>
-        <i id="dot-tech" class="alert-pip hidden"></i>
-      </button>
+    <!-- 左下角：Digseum 招牌纯黑双线像素统计框 -->
+    <div class="dig-stats-box">
+      <div class="stat-line gold"><span id="hud-per-visitor">0</span> G/客</div>
+      <div class="stat-line white"><span id="hud-vpm">0</span> 客/分</div>
+      <div class="stat-line gold"><span id="hud-gpm">0</span> G/分</div>
+    </div>
 
-      <button id="btn-open-unpack" class="dock-btn gold-hero">
-        <span id="hero-unpack-label" class="hero-cn">拆盲袋</span>
-        <span id="hero-price-pill" class="hero-cost">免费首袋</span>
-      </button>
-
-      <button id="btn-ping-crowd" class="dock-btn coral">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-        <span>摇铃招客</span>
-      </button>
+    <!-- 最底部：Digseum 招牌全宽纯黑像素操作底栏 -->
+    <div class="dig-bottom-bar">
+      <div class="bar-currencies">
+        <span class="cur-gold"><span id="hud-credits">30</span> G</span>
+        <span class="cur-shard">✦ <span id="hud-shards">0</span></span>
+      </div>
+      <div class="bar-actions">
+        <button id="btn-open-upgrades" class="px-btn px-green">
+          <span>升级</span>
+          <i id="dot-up" class="px-pip hidden"></i>
+        </button>
+        <button id="btn-open-tree" class="px-btn px-cyan">
+          <span>梦境树</span>
+          <i id="dot-tech" class="px-pip hidden"></i>
+        </button>
+        <button id="btn-open-unpack" class="px-btn px-coral">
+          <span>拆盲袋</span>
+          <span id="hero-price-pill" class="px-price-tag">免费</span>
+        </button>
+      </div>
     </div>
   </div>
 
-  <!-- 3. 覆盖层 A：3D 拆盲袋 & 360° 鉴赏 -->
-  <div id="overlay-unpack" class="game-overlay hidden">
-    <canvas id="unpack-canvas"></canvas>
-
-    <!-- 选袋态 -->
-    <div id="unpack-select-hud" class="unpack-hud active">
-      <div class="unpack-top-row">
-        <button id="btn-close-unpack" class="game-btn cream">← 回展厅</button>
-        <div class="stratum-readout">
-          <span id="stratum-code" class="readout-era">2000s</span>
-          <span id="stratum-price" class="readout-price">免费首袋</span>
-        </div>
-        <button id="btn-triple-toggle" class="game-btn gold hidden">×1</button>
+  <!-- 3. 覆盖层 A：Digseum 原味「升级」快捷列表弹窗（1:1 复刻 shot_5.jpg） -->
+  <div id="overlay-upgrades" class="dig-modal-overlay hidden">
+    <div class="dig-modal-stack">
+      <div class="dig-window upgrades-window">
+        <div class="dig-win-title">博物馆升级 · UPGRADES</div>
+        <div id="upgrades-list" class="upgrades-list"></div>
       </div>
+      <button id="btn-close-upgrades" class="px-btn px-pink px-close-x">X</button>
+    </div>
+  </div>
 
-      <button id="btn-bag-prev" class="bag-arrow left" aria-label="上一个盲袋">‹</button>
-      <button id="btn-bag-next" class="bag-arrow right" aria-label="下一个盲袋">›</button>
+  <!-- 4. 覆盖层 B：Digseum 招牌墨绿星空「梦境树」（1:1 复刻 shot_3.jpg） -->
+  <div id="overlay-tree" class="dig-fullscreen-overlay tree-overlay hidden">
+    <canvas id="tree-canvas"></canvas>
 
-      <div id="stratum-lock-banner" class="bag-lock-tag hidden">先在「升级树」解锁这批遗址</div>
+    <!-- 顶部居中货币黑框（复刻 shot_3.jpg 顶部框） -->
+    <div class="tree-top-bar">
+      <div class="dig-wallet-box">
+        <span class="cur-gold"><span id="tree-cr-val">30</span> G</span>
+        <span class="wallet-sep">|</span>
+        <span class="cur-shard">✦ <span id="tree-shard-val">0</span></span>
+      </div>
     </div>
 
-    <!-- 撕袋态（零遮挡袋口！） -->
+    <!-- 底部选中节点详情 + 绿色 Done 按钮（复刻 shot_3.jpg 底部） -->
+    <div class="tree-bottom-stack">
+      <div id="tree-tooltip" class="dig-window tree-tooltip hidden">
+        <div class="tt-left">
+          <div class="tt-head">
+            <span id="tt-name" class="tt-name">紫外透视鉴宝灯</span>
+            <span id="tt-lv" class="tt-lv">Lv.0/1</span>
+          </div>
+          <div id="tt-desc" class="tt-desc">拆袋前袋口透出最高稀有度光色，提前预判出金</div>
+        </div>
+        <button id="tt-buy-btn" class="px-btn px-green">45 G</button>
+      </div>
+      <button id="btn-close-tree" class="px-btn px-green px-done-btn">完成</button>
+    </div>
+  </div>
+
+  <!-- 5. 覆盖层 C：藏品图鉴与遗址总览弹窗（复刻 shot_4.jpg 像素网格框） -->
+  <div id="overlay-archive" class="dig-modal-overlay hidden">
+    <div class="dig-modal-stack archive-stack">
+      <div class="dig-window archive-window">
+        <div class="archive-head">
+          <span id="archive-title">馆藏图鉴 · 0 / 24</span>
+          <button id="btn-reset-save" class="px-btn px-dark px-xs">重置存档</button>
+        </div>
+        <div id="exhibition-list" class="exhibition-row"></div>
+        <div id="archive-grid" class="archive-grid"></div>
+      </div>
+      <button id="btn-close-archive" class="px-btn px-pink px-close-x">X</button>
+    </div>
+  </div>
+
+  <!-- 6. 覆盖层 D：3D 宝可梦式手撕盲袋 & 360° 鉴赏（像素复古硬核 HUD） -->
+  <div id="overlay-unpack" class="dig-fullscreen-overlay unpack-overlay hidden">
+    <canvas id="unpack-canvas"></canvas>
+
+    <!-- 选袋态：居中 3D 盲袋直接点开！零多余底部说明框 -->
+    <div id="unpack-select-hud" class="unpack-hud active">
+      <div class="unpack-top-row">
+        <button id="btn-close-unpack" class="px-btn px-dark">← 展厅</button>
+        <div class="dig-wallet-box stratum-box">
+          <span id="stratum-code" class="readout-era">2000s 千禧网吧袋</span>
+          <span class="wallet-sep">|</span>
+          <span id="stratum-price" class="cur-gold">免费首袋</span>
+        </div>
+        <button id="btn-triple-toggle" class="px-btn px-cyan hidden">×1</button>
+      </div>
+
+      <button id="btn-bag-prev" class="px-btn px-dark bag-arrow left" aria-label="上一个盲袋">◀</button>
+      <button id="btn-bag-next" class="px-btn px-dark bag-arrow right" aria-label="下一个盲袋">▶</button>
+
+      <div id="stratum-lock-banner" class="dig-window bag-lock-tag hidden">先在「梦境树」解锁该遗址</div>
+    </div>
+
+    <!-- 撕袋态（零遮挡袋口撕裂线！） -->
     <div id="unpack-tear-hud" class="unpack-hud">
       <div class="unpack-action-bar">
-        <button id="btn-tear-back" class="game-btn cream">算了</button>
-        <button id="btn-tear-fast" class="game-btn gold">直接撕开</button>
+        <button id="btn-tear-back" class="px-btn px-dark">取消</button>
+        <button id="btn-tear-fast" class="px-btn px-coral">直接撕开</button>
       </div>
     </div>
 
     <!-- 翻卡态 -->
     <div id="unpack-reveal-hud" class="unpack-hud">
       <div class="reveal-hud-top">
-        <span id="reveal-rare-flag" class="rare-pill hidden">神包降临 · 全员狠货</span>
-        <div class="reveal-pill">
-          <span id="reveal-index">1 / 5</span>
-          <span class="sep">·</span>
-          <span id="reveal-rank">常见遗物</span>
-          <span id="reveal-tag-status" class="status-pip hidden">新发现</span>
+        <span id="reveal-rare-flag" class="px-rare-tag hidden">★ 神包降临 · 全员狠货 ★</span>
+        <div class="dig-wallet-box">
+          <span id="reveal-index">01/05</span>
+          <span class="wallet-sep">·</span>
+          <span id="reveal-rank" class="cur-gold">常见遗物</span>
+          <span id="reveal-tag-status" class="px-new-tag hidden">NEW</span>
         </div>
       </div>
 
       <div class="unpack-action-bar">
-        <button id="btn-reveal-skip" class="game-btn cream hidden">全翻开</button>
-        <button id="btn-reveal-next" class="game-btn gold">下一张</button>
+        <button id="btn-reveal-skip" class="px-btn px-dark hidden">全翻开</button>
+        <button id="btn-reveal-next" class="px-btn px-green">下一件</button>
       </div>
     </div>
 
-    <!-- 拆封结算 -->
+    <!-- 拆封结算弹窗（复刻 shot_6.jpg 遗物获得像素黑框！） -->
     <div id="unpack-summary-hud" class="unpack-hud summary-scrim">
-      <div class="summary-board">
-        <div class="summary-board-head">
-          <h2>本袋收获 · 已摆进展厅</h2>
-          <span id="summary-rare-flag" class="rare-pill hidden">神包</span>
-        </div>
-        <div id="summary-grid" class="summary-grid"></div>
-        <div class="summary-board-foot">
-          <button id="btn-sum-hall" class="game-btn cream">回展厅收钱</button>
-          <button id="btn-sum-again" class="game-btn gold">再来一袋</button>
+      <div class="dig-modal-stack summary-stack">
+        <div class="dig-window summary-board">
+          <div class="summary-board-head">
+            <span>出土收获 · 已陈列至展厅</span>
+            <span id="summary-rare-flag" class="px-rare-tag hidden">★ 神包 ★</span>
+          </div>
+          <div id="summary-grid" class="summary-grid"></div>
+          <div class="summary-board-foot">
+            <button id="btn-sum-hall" class="px-btn px-green">回展厅收钱</button>
+            <button id="btn-sum-again" class="px-btn px-coral">再来一袋</button>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- 360° 鉴赏 -->
+    <!-- 360° 鉴赏态 -->
     <div id="unpack-inspect-hud" class="unpack-hud">
       <div class="unpack-top-row">
-        <button id="btn-inspect-back" class="game-btn cream">← 返回</button>
-        <span id="inspect-meta" class="readout-era dark-pill">G-1</span>
+        <button id="btn-inspect-back" class="px-btn px-dark">← 返回</button>
+        <div id="inspect-meta" class="dig-wallet-box">G-1</div>
       </div>
-      <div class="inspect-card-note">
+      <div class="dig-window inspect-card-note">
         <div id="inspect-title" class="inspect-name"></div>
         <div id="inspect-desc" class="inspect-appraisal"></div>
       </div>
-    </div>
-  </div>
-
-  <!-- 4. 覆盖层 B：Digseum 招牌午夜星空「梦境升级树」 -->
-  <div id="overlay-tree" class="game-overlay tree-overlay hidden">
-    <canvas id="tree-canvas"></canvas>
-
-    <div class="tree-top-bar">
-      <button id="btn-close-tree" class="game-btn cream">← 回展厅</button>
-      <div class="tree-coin-pill">
-        <span class="coin-dot">$</span>
-        <span id="tree-cr-val">30</span>
-      </div>
-    </div>
-
-    <!-- 底部选中节点悬浮卡片 -->
-    <div id="tree-tooltip" class="tree-tooltip hidden">
-      <div class="tt-left">
-        <div class="tt-meta">
-          <span id="tt-code" class="tt-code">T-01</span>
-          <span id="tt-lv" class="tt-lv">Lv.0 / 1</span>
-        </div>
-        <div id="tt-name" class="tt-name">紫外鉴宝灯</div>
-        <div id="tt-desc" class="tt-desc">拆袋前透视袋口微光，提前猜有没有出金</div>
-      </div>
-      <button id="tt-buy-btn" class="game-btn gold">$ 45</button>
-    </div>
-  </div>
-
-  <!-- 5. 覆盖层 C：藏品图鉴本 -->
-  <div id="overlay-archive" class="game-overlay archive-overlay hidden">
-    <div class="archive-board">
-      <div class="archive-head">
-        <h2 id="archive-title">藏品图鉴 0 / 24</h2>
-        <div class="archive-head-btns">
-          <button id="btn-reset-save" class="game-btn red-sm">重置存档</button>
-          <button id="btn-close-archive" class="game-btn cream sm">✕</button>
-        </div>
-      </div>
-      <div id="exhibition-list" class="exhibition-row"></div>
-      <div id="archive-grid" class="archive-grid"></div>
     </div>
   </div>
 

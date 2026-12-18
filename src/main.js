@@ -3,21 +3,29 @@ import { STRATA, RELICS, RARITY, EXHIBITIONS, getConditionGrade, rollStratumPack
 import { TECH_NODES, getTechCost } from './data/techTree.js';
 import { gameState } from './core/gameState.js';
 import { soundEngine } from './core/soundEngine.js';
+import { preloadAllGameSprites } from './graphics/relicArt.js';
 import { getSpecimenTextures } from './graphics/cardTexture.js';
 import { UnpackStage } from './unpack/UnpackStage.js';
 import { MuseumCanvas } from './museum/MuseumCanvas.js';
 import { SkillTreeCanvas } from './ui/SkillTreeCanvas.js';
 
-let activeOverlay = null; // null | 'unpack' | 'tree' | 'archive'
+// 启动立刻全量预加载 24 件 Gemini 像素遗物 + 6 张博物馆像素精灵图！
+preloadAllGameSprites();
+
+let activeOverlay = null; // null | 'unpack' | 'upgrades' | 'tree' | 'archive'
 let pendingDraw = null;
 let lastUnpackReport = [];
 let inspectOrigin = 'hall'; // 'hall' | 'archive' | 'summary'
 
-// 主 HUD DOM
+// 主 HUD DOM（1:1 复刻 Digseum shot_2.jpg）
 const hudCredits = document.getElementById('hud-credits');
-const hudIncome = document.getElementById('hud-income');
+const hudShards = document.getElementById('hud-shards');
 const hudDex = document.getElementById('hud-dex');
+const hudPerVisitor = document.getElementById('hud-per-visitor');
+const hudVpm = document.getElementById('hud-vpm');
+const hudGpm = document.getElementById('hud-gpm');
 const hudSynergyPills = document.getElementById('hud-synergy-pills');
+const dotUp = document.getElementById('dot-up');
 const dotTech = document.getElementById('dot-tech');
 const heroPricePill = document.getElementById('hero-price-pill');
 const btnSound = document.getElementById('btn-sound');
@@ -25,9 +33,11 @@ const icoSndOn = document.getElementById('ico-snd-on');
 const icoSndOff = document.getElementById('ico-snd-off');
 
 // 覆盖层 DOM
+const overlayUpgrades = document.getElementById('overlay-upgrades');
 const overlayUnpack = document.getElementById('overlay-unpack');
 const overlayTree = document.getElementById('overlay-tree');
 const overlayArchive = document.getElementById('overlay-archive');
+const upgradesList = document.getElementById('upgrades-list');
 
 const unpackHuds = {
   SELECT: document.getElementById('unpack-select-hud'),
@@ -56,10 +66,10 @@ const inspectMeta = document.getElementById('inspect-meta');
 const inspectTitle = document.getElementById('inspect-title');
 const inspectDesc = document.getElementById('inspect-desc');
 
-// 科技树 Tooltip DOM
+// 梦境树 Tooltip DOM
 const treeCrVal = document.getElementById('tree-cr-val');
+const treeShardVal = document.getElementById('tree-shard-val');
 const treeTooltip = document.getElementById('tree-tooltip');
-const ttCode = document.getElementById('tt-code');
 const ttLv = document.getElementById('tt-lv');
 const ttName = document.getElementById('tt-name');
 const ttDesc = document.getElementById('tt-desc');
@@ -71,15 +81,18 @@ const exhibitionList = document.getElementById('exhibition-list');
 const archiveGrid = document.getElementById('archive-grid');
 
 function fmt(n) {
-  return Math.floor(n).toLocaleString('en-US');
+  const v = Math.floor(n);
+  if (v >= 1_000_000) return (v / 1_000_000).toFixed(2) + 'M';
+  if (v >= 10_000) return (v / 1_000).toFixed(1) + 'K';
+  return v.toLocaleString('en-US');
 }
 
-// ===== 1. 初始化全屏 2.5D 考古博物馆主世界 =====
+// ===== 1. 初始化全屏原味 Digseum 像素博物馆主世界 =====
 const museum = new MuseumCanvas(document.getElementById('museum-canvas'), (relic, count) => {
   openInspect(relic, count, 'hall');
 });
 
-// ===== 2. 初始化 3D 拆封覆盖层 =====
+// ===== 2. 初始化 3D 宝可梦式撕盲袋覆盖层 =====
 const unpackStage = new UnpackStage(document.getElementById('unpack-canvas'), {
   onStratumChange: () => renderStratumReadout(),
   onBagClick: (idx) => tryOpenStratum(STRATA[idx]),
@@ -111,26 +124,31 @@ const unpackStage = new UnpackStage(document.getElementById('unpack-canvas'), {
 });
 unpackStage.setActive(false);
 
-// ===== 3. 初始化 Digseum 放射状节点连线科技树 =====
+// ===== 3. 初始化原味 Digseum 墨绿星空 Dream Tree =====
 const skillTree = new SkillTreeCanvas(document.getElementById('tree-canvas'), (nodeId) => {
   renderTreeTooltip(nodeId);
 });
 
-// ===== 覆盖层开关调度 =====
+// ===== 覆盖层调度 =====
 function setOverlay(name) {
   activeOverlay = name;
+  overlayUpgrades.classList.toggle('hidden', name !== 'upgrades');
   overlayUnpack.classList.toggle('hidden', name !== 'unpack');
   overlayTree.classList.toggle('hidden', name !== 'tree');
   overlayArchive.classList.toggle('hidden', name !== 'archive');
 
-  museum.setPausedVisual(name !== null);
+  // 弹窗类覆盖层（upgrades/archive）保持后台博物馆小人继续跑动，像 Digseum 一样鲜活！
+  museum.setPausedVisual(name === 'unpack' || name === 'tree');
   unpackStage.setActive(name === 'unpack');
   skillTree.setActive(name === 'tree');
 
   if (name === 'unpack') {
     renderStratumReadout();
+  } else if (name === 'upgrades') {
+    renderUpgradesModal();
   } else if (name === 'tree') {
-    treeCrVal.textContent = `CR ${fmt(gameState.data.credits)}`;
+    treeCrVal.textContent = fmt(gameState.data.credits);
+    treeShardVal.textContent = fmt(gameState.data.shards);
     renderTreeTooltip(skillTree.selectedId);
   } else if (name === 'archive') {
     renderArchive();
@@ -155,7 +173,7 @@ function renderStratumReadout() {
   const hasTriple = gameState.getTechLevel('triple_slash') > 0;
 
   unpackStage.syncBagCount(gameState.getActiveBagCount());
-  stratumCodeEl.textContent = s.name;
+  stratumCodeEl.textContent = `${s.era} ${s.name}`;
 
   stratumPriceEl.classList.remove('locked', 'cant');
   if (!unlocked) {
@@ -164,13 +182,13 @@ function renderStratumReadout() {
   } else if (cost === 0) {
     stratumPriceEl.textContent = '免费首袋';
   } else {
-    stratumPriceEl.textContent = `$${fmt(cost)}`;
+    stratumPriceEl.textContent = `${fmt(cost)} G`;
     if (!canAfford) stratumPriceEl.classList.add('cant');
   }
 
   stratumLockBanner.classList.toggle('hidden', unlocked);
   btnTripleToggle.classList.toggle('hidden', !hasTriple || !unlocked || gameState.data.freeStarterBag);
-  btnTripleToggle.textContent = gameState.data.tripleMode ? '×3 叠袋' : '×1 单袋';
+  btnTripleToggle.textContent = gameState.data.tripleMode ? '×3 叠撕' : '×1 单袋';
 }
 
 function tryOpenStratum(stratum) {
@@ -182,8 +200,6 @@ function tryOpenStratum(stratum) {
   const cost = gameState.getCurrentBagCost(stratum);
   if (cost > 0 && !gameState.spendCredits(cost)) {
     soundEngine.playClick();
-    stratumPriceEl.style.transform = 'scale(1.15)';
-    setTimeout(() => { stratumPriceEl.style.transform = ''; }, 140);
     return;
   }
 
@@ -220,7 +236,7 @@ function openInspect(relic, count, origin) {
   inspectOrigin = origin;
   const grade = getConditionGrade(Math.max(1, count));
   const r = RARITY[relic.rarity];
-  inspectMeta.textContent = `${relic.id} │ ${grade.code} ${grade.name} │ ${r.rank}`;
+  inspectMeta.textContent = `${relic.id} | ${grade.code} ${grade.name} | ${r.cn}`;
   inspectTitle.textContent = `${relic.name} (${relic.en})`;
   inspectDesc.textContent = relic.appraisal;
 
@@ -228,9 +244,87 @@ function openInspect(relic, count, origin) {
   unpackStage.inspectRelic(relic, count, origin === 'summary' ? 'SUMMARY' : 'SELECT');
 }
 
-// ===== 渲染科技树底部游戏 Tooltip =====
+// ===== 渲染 Digseum 原味「Upgrades」快捷升级弹窗（1:1 复刻 shot_5.jpg） =====
+const QUICK_UPGRADE_ITEMS = [
+  { id: 'hall_slots',    icon: '/assets/ui/pedestal_marble.png', stat: (lv) => `展位 ${6 + lv * 3} -> ${6 + (lv + 1) * 3} 格` },
+  { id: 'star_promo',    icon: '/assets/ui/icon_promo.png',      stat: (lv) => `客流 ×${(1 + lv * 0.35).toFixed(2)} -> ×${(1 + (lv + 1) * 0.35).toFixed(2)}` },
+  { id: 'ticket_price',  icon: '/assets/ui/pedestal_gold.png',   stat: (lv) => `门票 ×${(1 + lv * 0.45).toFixed(2)} -> ×${(1 + (lv + 1) * 0.45).toFixed(2)}` },
+  { id: 'uv_scanner',    icon: '/assets/ui/icon_uv.png',         stat: () => '拆袋前袋口透视最高稀有度微光' },
+  { id: 'bag_expand',    icon: '/assets/ui/icon_pack.png',       stat: () => '单袋出土遗物 5 -> 7 件' },
+  { id: 'triple_slash',  icon: '/assets/relics/R-022.png',       stat: () => '解锁 3 袋叠撕一刀斩（×3 爆闪）' }
+];
+
+function renderUpgradesModal() {
+  upgradesList.innerHTML = '';
+
+  for (const cfg of QUICK_UPGRADE_ITEMS) {
+    const node = TECH_NODES.find(n => n.id === cfg.id);
+    if (!node) continue;
+    const lv = gameState.getTechLevel(node.id);
+    const unlocked = gameState.isTechUnlocked(node);
+    const maxed = lv >= node.maxLevel;
+    const cost = getTechCost(node, lv);
+    const canBuy = unlocked && !maxed && gameState.data.credits >= cost;
+
+    const row = document.createElement('div');
+    row.className = 'up-row';
+
+    let subText = '';
+    if (!unlocked) subText = '需先解锁前置科技';
+    else if (maxed) subText = 'MAXED · 已满级';
+    else subText = `<span class="hl">${cfg.stat(lv)}</span>`;
+
+    const btnText = maxed ? 'MAXED' : !unlocked ? 'LOCKED' : `${fmt(cost)} G`;
+    row.innerHTML = `
+      <div class="up-ico"><img src="${cfg.icon}" alt="" /></div>
+      <div class="up-body">
+        <div class="up-name">${node.name} <span style="color:#888;font-size:11px;">(${lv}/${node.maxLevel})</span></div>
+        <div class="up-sub">${subText}</div>
+      </div>
+      <button class="px-btn ${maxed ? 'px-dark is-max' : 'px-green'} up-buy-btn" ${canBuy ? '' : 'disabled'}>${btnText}</button>
+    `;
+    const btn = row.querySelector('button');
+    btn.onclick = () => {
+      if (gameState.buyTech(node.id)) {
+        soundEngine.playUpgrade();
+        museum.syncExhibits();
+        renderUpgradesModal();
+        renderMainHud();
+      }
+    };
+    upgradesList.appendChild(row);
+  }
+
+  // 底部附带 Digseum 同款「银河升格 Prestige」行！
+  const reward = gameState.getPrestigeRewardShards();
+  const st = gameState.getCollectionStats();
+  const pRow = document.createElement('div');
+  pRow.className = 'up-row is-prestige';
+  pRow.innerHTML = `
+    <div class="up-ico"><img src="/assets/ui/icon_shard.png" alt="" /></div>
+    <div class="up-body">
+      <div class="up-name" style="color:#5CE1D6;">银河升格 · Prestige</div>
+      <div class="up-sub">${reward > 0
+        ? `重置金钱与科技，永久保留图鉴并获得 <span class="hl">+${reward} ✦ 梦境碎片</span>`
+        : `需收录至少 12 件不同遗物解锁升格（当前 ${st.unique}/12）`}</div>
+    </div>
+    <button class="px-btn px-cyan up-buy-btn" style="color:#fff;" ${reward > 0 ? '' : 'disabled'}>${reward > 0 ? `+${reward} ✦` : `${st.unique}/12`}</button>
+  `;
+  pRow.querySelector('button').onclick = () => {
+    if (gameState.performPrestige()) {
+      soundEngine.playUpgrade();
+      museum.syncExhibits();
+      renderUpgradesModal();
+      renderMainHud();
+    }
+  };
+  upgradesList.appendChild(pRow);
+}
+
+// ===== 渲染 Dream Tree 底部像素节点提示框 =====
 function renderTreeTooltip(nodeId) {
   treeCrVal.textContent = fmt(gameState.data.credits);
+  treeShardVal.textContent = fmt(gameState.data.shards);
   if (!nodeId) {
     treeTooltip.classList.add('hidden');
     return;
@@ -240,18 +334,18 @@ function renderTreeTooltip(nodeId) {
   if (nodeId === 'core') {
     const reward = gameState.getPrestigeRewardShards();
     const st = gameState.getCollectionStats();
-    ttCode.textContent = 'CORE';
-    ttLv.textContent = `碎片 ${gameState.data.shards}`;
-    ttName.textContent = '星际特级馆 · 银河升格';
+    ttLv.textContent = `✦ ${gameState.data.shards}`;
+    ttName.textContent = '银河升格 · 核心';
     ttDesc.textContent = reward > 0
-      ? `立即升格获得 +${reward} 枚时空碎片（永久全收益 +${(gameState.data.shards + reward) * 25}%），永久保留图鉴！`
+      ? `立即升格获得 +${reward} 枚梦境碎片（永久全收益 +${(gameState.data.shards + reward) * 25}%），永久保留图鉴！`
       : `需收录至少 12 件不同遗物方可升格（当前 ${st.unique}/12）。`;
-    ttBuyBtn.textContent = reward > 0 ? `升格 +${reward}` : `${st.unique}/12`;
+    ttBuyBtn.textContent = reward > 0 ? `升格 +${reward}✦` : `${st.unique}/12`;
     ttBuyBtn.disabled = reward <= 0;
     ttBuyBtn.onclick = () => {
       if (gameState.performPrestige()) {
         soundEngine.playUpgrade();
         skillTree.emitNodeUpgradeBurst('core');
+        museum.syncExhibits();
         renderTreeTooltip('core');
         renderMainHud();
       }
@@ -267,19 +361,18 @@ function renderTreeTooltip(nodeId) {
   const cost = getTechCost(node, lv);
   const canBuy = unlocked && !maxed && gameState.data.credits >= cost;
 
-  ttCode.textContent = node.code;
-  ttLv.textContent = `LV ${lv}/${node.maxLevel}`;
-  ttName.textContent = unlocked ? node.name : '未解锁科技节点';
-  ttDesc.textContent = unlocked ? node.desc : '需先点亮上一级相连节点。';
+  ttLv.textContent = `Lv.${lv}/${node.maxLevel}`;
+  ttName.textContent = unlocked ? node.name : '???';
+  ttDesc.textContent = unlocked ? node.desc : '需先点亮上一级相连的白色星轨节点。';
 
   if (!unlocked) {
-    ttBuyBtn.textContent = '未解锁';
+    ttBuyBtn.textContent = 'LOCKED';
     ttBuyBtn.disabled = true;
   } else if (maxed) {
-    ttBuyBtn.textContent = '已满级';
+    ttBuyBtn.textContent = 'MAXED';
     ttBuyBtn.disabled = true;
   } else {
-    ttBuyBtn.textContent = `$ ${fmt(cost)}`;
+    ttBuyBtn.textContent = `${fmt(cost)} G`;
     ttBuyBtn.disabled = !canBuy;
   }
 
@@ -287,21 +380,22 @@ function renderTreeTooltip(nodeId) {
     if (gameState.buyTech(nodeId)) {
       soundEngine.playUpgrade();
       skillTree.emitNodeUpgradeBurst(nodeId);
+      museum.syncExhibits();
       renderTreeTooltip(nodeId);
       renderMainHud();
     }
   };
 }
 
-// ===== 渲染图鉴弹窗 =====
+// ===== 渲染图鉴弹窗（使用真实 Gemini 像素遗物精灵图，未解锁显示剪影！） =====
 function renderArchive() {
   const st = gameState.getCollectionStats();
-  archiveTitle.textContent = `馆藏 ${st.unique} / ${st.total}`;
+  archiveTitle.textContent = `馆藏图鉴 · ${st.unique} / ${st.total}`;
 
   const activeSet = new Set(gameState.getActiveExhibitions().map(e => e.id));
   exhibitionList.innerHTML = EXHIBITIONS.map(ex => `
     <div class="ex-pill ${activeSet.has(ex.id) ? 'active' : ''}">
-      ${ex.name} · ${ex.bonusLabel}
+      ${activeSet.has(ex.id) ? '★ ' : ''}${ex.name} · ${ex.bonusLabel}
     </div>
   `).join('');
 
@@ -310,32 +404,61 @@ function renderArchive() {
     const count = gameState.data.owned[relic.id] || 0;
     const item = document.createElement('div');
     if (count > 0) {
-      const tex = getSpecimenTextures(relic, count);
       const grade = getConditionGrade(count);
-      item.className = 'arc-item';
-      item.innerHTML = `<img src="${tex.dataUrl}" alt="${relic.name}" loading="lazy" /><span class="arc-count">${grade.code} ×${count}</span>`;
+      item.className = 'arc-item' + (relic.crown ? ' is-crown' : '');
+      item.innerHTML = `
+        <img src="/assets/relics/${relic.id}.png" alt="${relic.name}" loading="lazy" />
+        <div class="arc-name">${relic.name}</div>
+        <div class="arc-lv">${grade.code} ×${count}</div>
+      `;
       item.onclick = () => openInspect(relic, count, 'archive');
     } else {
       item.className = 'arc-item locked';
-      item.innerHTML = `<span>${relic.id}</span><span>${RARITY[relic.rarity].rank}</span>`;
+      item.innerHTML = `
+        <img src="/assets/relics/${relic.id}.png" alt="???" loading="lazy" />
+        <div class="arc-name">???</div>
+        <div class="arc-lv">${relic.id}</div>
+      `;
     }
     archiveGrid.appendChild(item);
   });
 }
 
-// ===== 渲染主场景悬浮游戏 HUD =====
+// ===== 渲染主场景 Digseum 像素 HUD =====
 function renderMainHud() {
   hudCredits.textContent = fmt(gameState.data.credits);
-  hudIncome.textContent = `+${fmt(gameState.getEstimatedIncomePerSec())}/秒`;
+  hudShards.textContent = fmt(gameState.data.shards);
   const st = gameState.getCollectionStats();
-  hudDex.textContent = `${st.unique}/${st.total} 藏品`;
+  hudDex.textContent = `${st.unique}/${st.total}`;
+
+  // 1:1 复刻 Digseum 左下角统计黑框 (G/客, 客/分, G/分)
+  const displayed = gameState.getDisplayedRelics();
+  const avgVal = displayed.length
+    ? Math.round(displayed.reduce((s, d) => s + d.value, 0) / displayed.length)
+    : 0;
+  const vpm = displayed.length
+    ? Math.round((28 + displayed.length * 14) * gameState.getVisitorRateMult())
+    : 0;
+  const gpm = Math.round(gameState.getEstimatedIncomePerSec() * 60);
+
+  hudPerVisitor.textContent = fmt(avgVal);
+  hudVpm.textContent = fmt(vpm);
+  hudGpm.textContent = fmt(gpm);
 
   const activeEx = gameState.getActiveExhibitions();
-  hudSynergyPills.innerHTML = activeEx.map(ex => `<span class="syn-tag">${ex.name} ${ex.bonusLabel}</span>`).join('');
+  hudSynergyPills.innerHTML = activeEx.map(ex => `<span class="syn-tag">★ ${ex.name} ${ex.bonusLabel}</span>`).join('');
 
   const curStratum = STRATA[unpackStage.selectedIdx];
   const cost = gameState.getCurrentBagCost(curStratum);
-  heroPricePill.textContent = cost === 0 ? '免费首袋' : `$${fmt(cost)}`;
+  heroPricePill.textContent = cost === 0 ? '免费' : `${fmt(cost)}G`;
+
+  const hasAffordableQuick = QUICK_UPGRADE_ITEMS.some(cfg => {
+    const n = TECH_NODES.find(x => x.id === cfg.id);
+    if (!n || !gameState.isTechUnlocked(n)) return false;
+    const lv = gameState.getTechLevel(n.id);
+    return lv < n.maxLevel && gameState.data.credits >= getTechCost(n, lv);
+  });
+  dotUp.classList.toggle('hidden', !hasAffordableQuick);
 
   const hasAffordableTech = TECH_NODES.some(n => {
     if (!gameState.isTechUnlocked(n)) return false;
@@ -346,14 +469,15 @@ function renderMainHud() {
 
   if (activeOverlay === 'tree') {
     renderTreeTooltip(skillTree.selectedId);
+  } else if (activeOverlay === 'upgrades') {
+    renderUpgradesModal();
   }
 }
 
 // ===== 按钮事件绑定 =====
-document.getElementById('btn-open-unpack').onclick = () => {
+document.getElementById('btn-open-upgrades').onclick = () => {
   soundEngine.playClick();
-  unpackStage.returnToSelect();
-  setOverlay('unpack');
+  setOverlay('upgrades');
 };
 
 document.getElementById('btn-open-tree').onclick = () => {
@@ -361,13 +485,20 @@ document.getElementById('btn-open-tree').onclick = () => {
   setOverlay('tree');
 };
 
+document.getElementById('btn-open-unpack').onclick = () => {
+  soundEngine.playClick();
+  unpackStage.returnToSelect();
+  setOverlay('unpack');
+};
+
 document.getElementById('btn-open-archive').onclick = () => {
   soundEngine.playClick();
   setOverlay('archive');
 };
 
-document.getElementById('btn-ping-crowd').onclick = () => {
-  museum.triggerSonarPulse();
+document.getElementById('btn-close-upgrades').onclick = () => {
+  soundEngine.playClick();
+  setOverlay(null);
 };
 
 document.getElementById('btn-close-unpack').onclick = () => {
