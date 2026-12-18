@@ -106,15 +106,10 @@ export class ParticleSystem {
       p.vel.multiplyScalar(0.985);
       p.pos.addScaledVector(p.vel, dt);
 
-      // 淡入纸灰底色 #F4F4F2 (0.957, 0.957, 0.949)
+      // 在深色拆封演出遮罩上柔和衰减不发灰
       const f = 1 - p.life / p.maxLife;
       posAttr.setXYZ(i, p.pos.x, p.pos.y, p.pos.z);
-      colAttr.setXYZ(
-        i,
-        THREE.MathUtils.lerp(0.957, p.color.r, f),
-        THREE.MathUtils.lerp(0.957, p.color.g, f),
-        THREE.MathUtils.lerp(0.949, p.color.b, f)
-      );
+      colAttr.setXYZ(i, p.color.r * f, p.color.g * f, p.color.b * f);
     }
     posAttr.needsUpdate = true;
     colAttr.needsUpdate = true;

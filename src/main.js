@@ -6,24 +6,28 @@ import { soundEngine } from './core/soundEngine.js';
 import { getSpecimenTextures } from './graphics/cardTexture.js';
 import { UnpackStage } from './unpack/UnpackStage.js';
 import { MuseumCanvas } from './museum/MuseumCanvas.js';
+import { SkillTreeCanvas } from './ui/SkillTreeCanvas.js';
 
-let currentTab = 'unpack'; // hall | unpack | tech | archive
+let activeOverlay = null; // null | 'unpack' | 'tree' | 'archive'
 let pendingDraw = null;
 let lastUnpackReport = [];
+let inspectOrigin = 'hall'; // 'hall' | 'archive' | 'summary'
 
-// DOM refs
+// 主 HUD DOM
 const hudCredits = document.getElementById('hud-credits');
 const hudIncome = document.getElementById('hud-income');
+const hudDex = document.getElementById('hud-dex');
+const hudSynergyPills = document.getElementById('hud-synergy-pills');
+const dotTech = document.getElementById('dot-tech');
+const heroPricePill = document.getElementById('hero-price-pill');
 const btnSound = document.getElementById('btn-sound');
 const icoSndOn = document.getElementById('ico-snd-on');
 const icoSndOff = document.getElementById('ico-snd-off');
 
-const views = {
-  unpack: document.getElementById('view-unpack'),
-  hall: document.getElementById('view-hall'),
-  tech: document.getElementById('view-tech'),
-  archive: document.getElementById('view-archive')
-};
+// 覆盖层 DOM
+const overlayUnpack = document.getElementById('overlay-unpack');
+const overlayTree = document.getElementById('overlay-tree');
+const overlayArchive = document.getElementById('overlay-archive');
 
 const unpackHuds = {
   SELECT: document.getElementById('unpack-select-hud'),
@@ -52,137 +56,147 @@ const inspectMeta = document.getElementById('inspect-meta');
 const inspectTitle = document.getElementById('inspect-title');
 const inspectDesc = document.getElementById('inspect-desc');
 
-const hallSlotsInfo = document.getElementById('hall-slots-info');
-const hallSynergyBar = document.getElementById('hall-synergy-bar');
-const hallEmptyTip = document.getElementById('hall-empty-tip');
+// 科技树 Tooltip DOM
+const treeCrVal = document.getElementById('tree-cr-val');
+const treeTooltip = document.getElementById('tree-tooltip');
+const ttCode = document.getElementById('tt-code');
+const ttLv = document.getElementById('tt-lv');
+const ttName = document.getElementById('tt-name');
+const ttDesc = document.getElementById('tt-desc');
+const ttBuyBtn = document.getElementById('tt-buy-btn');
 
-const techListEl = document.getElementById('tech-list');
-const prestigeShardsBadge = document.getElementById('prestige-shards-badge');
-const prestigeDesc = document.getElementById('prestige-desc');
-const btnPrestige = document.getElementById('btn-prestige');
-
+// 图鉴 DOM
 const archiveTitle = document.getElementById('archive-title');
 const exhibitionList = document.getElementById('exhibition-list');
 const archiveGrid = document.getElementById('archive-grid');
-
-const tabUnpackDot = document.getElementById('tab-unpack-dot');
-const tabTechDot = document.getElementById('tab-tech-dot');
 
 function fmt(n) {
   return Math.floor(n).toLocaleString('en-US');
 }
 
-// ===== 初始化 3D 拆封舞台 & 2.5D 考古展馆 =====
+// ===== 1. 初始化全屏 2.5D 考古博物馆主世界 =====
+const museum = new MuseumCanvas(document.getElementById('museum-canvas'), (relic, count) => {
+  openInspect(relic, count, 'hall');
+});
+
+// ===== 2. 初始化 3D 拆封覆盖层 =====
 const unpackStage = new UnpackStage(document.getElementById('unpack-canvas'), {
-  onStratumChange: () => renderStratumBar(),
+  onStratumChange: () => renderStratumReadout(),
   onBagClick: (idx) => tryOpenStratum(STRATA[idx]),
   onStateChange: (st) => {
     if (st === 'OPENING' && pendingDraw && !pendingDraw._recorded) {
       pendingDraw._recorded = true;
       lastUnpackReport = gameState.recordUnpackedCards(pendingDraw.cards);
-      museumCanvas.syncExhibits();
+      museum.syncExhibits();
     }
     showUnpackHud(st);
   },
   onActiveCardChange: (idx, relic, total) => {
     const r = RARITY[relic.rarity];
     const rep = lastUnpackReport[idx];
-    revealIndexEl.textContent = `${String(idx + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
-    revealRankEl.textContent = `${r.rank} · ${r.cn}`;
+    revealIndexEl.textContent = `${String(idx + 1).padStart(2, '0')}/${String(total).padStart(2, '0')}`;
+    revealRankEl.textContent = `${r.rank} ${r.cn}`;
 
     revealTagStatus.classList.add('hidden');
     if (rep?.isNew) {
       revealTagStatus.textContent = 'NEW';
       revealTagStatus.classList.remove('hidden');
     } else if (rep?.upgradedGrade) {
-      revealTagStatus.textContent = `升阶 ${rep.upgradedGrade.name}`;
+      revealTagStatus.textContent = `${rep.upgradedGrade.code}↑`;
       revealTagStatus.classList.remove('hidden');
     }
-
     btnRevealSkip.classList.toggle('hidden', total <= 5);
-    btnRevealNext.textContent = idx === total - 1 ? '查看登记单' : '下一件';
+    btnRevealNext.textContent = idx === total - 1 ? '查看收获' : '下一件';
   }
 });
+unpackStage.setActive(false);
 
-const museumCanvas = new MuseumCanvas(document.getElementById('museum-canvas'), (relic, count) => {
-  openRelicInspect(relic, count, 'hall');
+// ===== 3. 初始化 Digseum 放射状节点连线科技树 =====
+const skillTree = new SkillTreeCanvas(document.getElementById('tree-canvas'), (nodeId) => {
+  renderTreeTooltip(nodeId);
 });
 
-let inspectReturnTab = 'unpack';
+// ===== 覆盖层开关调度 =====
+function setOverlay(name) {
+  activeOverlay = name;
+  overlayUnpack.classList.toggle('hidden', name !== 'unpack');
+  overlayTree.classList.toggle('hidden', name !== 'tree');
+  overlayArchive.classList.toggle('hidden', name !== 'archive');
 
-function openRelicInspect(relic, count, fromTab) {
-  inspectReturnTab = fromTab;
-  const grade = getConditionGrade(Math.max(1, count));
-  const r = RARITY[relic.rarity];
-  inspectMeta.textContent = `${relic.id} │ ${grade.code} ${grade.name} │ ${r.rank}`;
-  inspectTitle.textContent = `${relic.name}  (${relic.en})`;
-  inspectDesc.textContent = relic.appraisal;
+  museum.setPausedVisual(name !== null);
+  unpackStage.setActive(name === 'unpack');
+  skillTree.setActive(name === 'tree');
 
-  if (currentTab !== 'unpack') switchTab('unpack', false);
-  unpackStage.inspectRelic(relic, count, fromTab === 'summary' ? 'SUMMARY' : 'SELECT');
+  if (name === 'unpack') {
+    renderStratumReadout();
+  } else if (name === 'tree') {
+    treeCrVal.textContent = `CR ${fmt(gameState.data.credits)}`;
+    renderTreeTooltip(skillTree.selectedId);
+  } else if (name === 'archive') {
+    renderArchive();
+  } else {
+    museum.syncExhibits();
+  }
+  renderMainHud();
 }
 
 function showUnpackHud(state) {
   Object.values(unpackHuds).forEach(el => el.classList.remove('active'));
   if (unpackHuds[state]) unpackHuds[state].classList.add('active');
   if (state === 'SUMMARY') renderSummary();
-  if (state === 'SELECT') renderStratumBar();
+  if (state === 'SELECT') renderStratumReadout();
 }
 
-function renderStratumBar() {
+function renderStratumReadout() {
   const s = STRATA[unpackStage.selectedIdx];
   const unlocked = gameState.isStratumUnlocked(s);
   const cost = gameState.getCurrentBagCost(s);
   const canAfford = gameState.canAffordBag(s);
   const hasTriple = gameState.getTechLevel('triple_slash') > 0;
-  const activeCount = gameState.getActiveBagCount();
 
-  unpackStage.syncBagCount(activeCount);
-  stratumCodeEl.textContent = `// ${s.code} · ${s.era}`;
+  unpackStage.syncBagCount(gameState.getActiveBagCount());
+  stratumCodeEl.textContent = `${s.code} · ${s.era}`;
 
-  stratumPriceEl.classList.remove('locked', 'cant-afford');
+  stratumPriceEl.classList.remove('locked', 'cant');
   if (!unlocked) {
     stratumPriceEl.textContent = '未钻探';
     stratumPriceEl.classList.add('locked');
   } else if (cost === 0) {
-    stratumPriceEl.textContent = '首袋免费 · 点击袋身开封';
+    stratumPriceEl.textContent = '免费首袋';
   } else {
     stratumPriceEl.textContent = `${fmt(cost)} CR`;
-    if (!canAfford) stratumPriceEl.classList.add('cant-afford');
+    if (!canAfford) stratumPriceEl.classList.add('cant');
   }
 
   stratumLockBanner.classList.toggle('hidden', unlocked);
   btnTripleToggle.classList.toggle('hidden', !hasTriple || !unlocked || gameState.data.freeStarterBag);
-  btnTripleToggle.textContent = gameState.data.tripleMode ? '×3 叠袋一刀斩' : '×1 单袋';
+  btnTripleToggle.textContent = gameState.data.tripleMode ? '×3 叠袋' : '×1 单袋';
 }
 
 function tryOpenStratum(stratum) {
   if (!gameState.isStratumUnlocked(stratum)) {
     soundEngine.playClick();
-    switchTab('tech');
+    setOverlay('tree');
     return;
   }
   const cost = gameState.getCurrentBagCost(stratum);
   if (cost > 0 && !gameState.spendCredits(cost)) {
-    // 钱不够时闪烁价格提醒
     soundEngine.playClick();
-    stratumPriceEl.style.transform = 'scale(1.12)';
+    stratumPriceEl.style.transform = 'scale(1.15)';
     setTimeout(() => { stratumPriceEl.style.transform = ''; }, 140);
     return;
   }
 
-  const bagCount = gameState.getActiveBagCount();
   const draw = rollStratumPack(stratum.id, {
     cardsPerBag: gameState.getCardsPerBag(),
-    bagCount,
+    bagCount: gameState.getActiveBagCount(),
     rareBoost: gameState.getTechLevel('luck_detector')
   });
   pendingDraw = draw;
   revealRareFlag.classList.toggle('hidden', !draw.isRarePack);
   summaryRareFlag.classList.toggle('hidden', !draw.isRarePack);
 
-  const uvOn = gameState.getTechLevel('uv_scanner') > 0;
-  unpackStage.enterTear(draw, gameState.data.owned, uvOn);
+  unpackStage.enterTear(draw, gameState.data.owned, gameState.getTechLevel('uv_scanner') > 0);
 }
 
 function renderSummary() {
@@ -193,131 +207,101 @@ function renderSummary() {
     const tex = getSpecimenTextures(relic, rep ? rep.count : 1);
     const el = document.createElement('div');
     el.className = 'sum-card' + (relic.crown ? ' is-crown' : '');
-    let badgeHtml = '';
-    if (rep?.isNew) badgeHtml = '<span class="sum-badge">NEW</span>';
-    else if (rep?.upgradedGrade) badgeHtml = `<span class="sum-badge up">${rep.upgradedGrade.code}↑</span>`;
-    el.innerHTML = `<img src="${tex.dataUrl}" alt="${relic.name}" />${badgeHtml}`;
-    el.onclick = () => openRelicInspect(relic, rep ? rep.count : 1, 'summary');
+    let badge = '';
+    if (rep?.isNew) badge = '<span class="sum-badge">NEW</span>';
+    else if (rep?.upgradedGrade) badge = `<span class="sum-badge up">${rep.upgradedGrade.code}↑</span>`;
+    el.innerHTML = `<img src="${tex.dataUrl}" alt="${relic.name}" />${badge}`;
+    el.onclick = () => openInspect(relic, rep ? rep.count : 1, 'summary');
     summaryGrid.appendChild(el);
   });
 }
 
-// ===== 渲染顶部指标 & 提示红点 =====
-function renderTopMetrics() {
-  hudCredits.textContent = fmt(gameState.data.credits);
-  hudIncome.textContent = `+${fmt(gameState.getEstimatedIncomePerSec())}/s`;
+function openInspect(relic, count, origin) {
+  inspectOrigin = origin;
+  const grade = getConditionGrade(Math.max(1, count));
+  const r = RARITY[relic.rarity];
+  inspectMeta.textContent = `${relic.id} │ ${grade.code} ${grade.name} │ ${r.rank}`;
+  inspectTitle.textContent = `${relic.name} (${relic.en})`;
+  inspectDesc.textContent = relic.appraisal;
 
-  // 检查当前是否有可买的新袋 / 可升级的科技，亮起极简墨色提醒点
-  const curStratum = STRATA[unpackStage.selectedIdx];
-  tabUnpackDot.classList.toggle('hidden', !gameState.canAffordBag(curStratum) || currentTab === 'unpack');
+  if (activeOverlay !== 'unpack') setOverlay('unpack');
+  unpackStage.inspectRelic(relic, count, origin === 'summary' ? 'SUMMARY' : 'SELECT');
+}
 
-  const hasAffordableTech = TECH_NODES.some(n => {
-    if (!gameState.isTechUnlocked(n)) return false;
-    const lv = gameState.getTechLevel(n.id);
-    return lv < n.maxLevel && gameState.data.credits >= getTechCost(n, lv);
-  });
-  tabTechDot.classList.toggle('hidden', !hasAffordableTech || currentTab === 'tech');
-
-  if (currentTab === 'unpack' && unpackStage.state === 'SELECT') {
-    renderStratumBar();
+// ===== 渲染科技树底部游戏 Tooltip =====
+function renderTreeTooltip(nodeId) {
+  treeCrVal.textContent = `CR ${fmt(gameState.data.credits)}`;
+  if (!nodeId) {
+    treeTooltip.classList.add('hidden');
+    return;
   }
-}
+  treeTooltip.classList.remove('hidden');
 
-// ===== 渲染展馆顶部信息 =====
-function renderHallHud() {
-  const disp = gameState.getDisplayedRelics();
-  const max = gameState.getMaxDisplaySlots();
-  hallSlotsInfo.textContent = `陈列 ${disp.length} / ${max}`;
-  hallEmptyTip.classList.toggle('hidden', disp.length > 0);
-
-  const activeEx = gameState.getActiveExhibitions();
-  hallSynergyBar.innerHTML = activeEx.map(ex => `<span class="synergy-chip">${ex.name} ${ex.bonusLabel}</span>`).join('');
-  museumCanvas.syncExhibits();
-}
-
-// ===== 渲染科技树 =====
-function renderTechTree() {
-  const groups = [
-    { key: 'UNPACK', title: '// 01 UNPACK · 手撕强化' },
-    { key: 'HALL',   title: '// 02 HALL · 展馆经营' },
-    { key: 'STRATA', title: '// 03 STRATA · 地层钻探' }
-  ];
-
-  techListEl.innerHTML = '';
-  groups.forEach(g => {
-    const sec = document.createElement('div');
-    sec.innerHTML = `<div class="tech-group-title">${g.title}</div>`;
-    TECH_NODES.filter(n => n.branch === g.key).forEach(node => {
-      const lv = gameState.getTechLevel(node.id);
-      const unlocked = gameState.isTechUnlocked(node);
-      const maxed = lv >= node.maxLevel;
-      const cost = getTechCost(node, lv);
-      const canBuy = unlocked && !maxed && gameState.data.credits >= cost;
-
-      const row = document.createElement('div');
-      row.className = 'tech-row' + (!unlocked ? ' locked' : '');
-      row.innerHTML = `
-        <div class="tech-info">
-          <div class="tech-name-line">
-            <span class="ef-code-tag">${node.code}</span>
-            <span class="tech-name">${node.name}</span>
-            <span class="tech-lv">LV ${lv}/${node.maxLevel}</span>
-          </div>
-          <div class="tech-desc">${node.desc}</div>
-        </div>
-      `;
-
-      const btn = document.createElement('button');
-      btn.className = 'ef-btn tech-buy-btn' + (canBuy ? ' primary' : '');
-      if (!unlocked) {
-        btn.textContent = '前置未解';
-        btn.disabled = true;
-      } else if (maxed) {
-        btn.textContent = '已满级';
-        btn.disabled = true;
-      } else {
-        btn.textContent = `${fmt(cost)} CR`;
-        btn.disabled = !canBuy;
-        btn.onclick = () => {
-          if (gameState.buyTech(node.id)) {
-            soundEngine.playUpgrade();
-            renderTechTree();
-            renderHallHud();
-            renderStratumBar();
-          }
-        };
-      }
-      row.appendChild(btn);
-      sec.appendChild(row);
-    });
-    techListEl.appendChild(sec);
-  });
-
-  // 银河升格状态
-  const reward = gameState.getPrestigeRewardShards();
-  prestigeShardsBadge.textContent = `时空碎片 ${gameState.data.shards}`;
-  if (reward > 0) {
-    prestigeDesc.textContent = `已达升格标准！立即升格可获得 +${reward} 枚永久时空碎片（永久全收益 +${(gameState.data.shards + reward) * 25}%），并保留全部图鉴。`;
-    btnPrestige.textContent = `确认升格 (+${reward} 碎片)`;
-    btnPrestige.disabled = false;
-  } else {
+  if (nodeId === 'core') {
+    const reward = gameState.getPrestigeRewardShards();
     const st = gameState.getCollectionStats();
-    prestigeDesc.textContent = `收录进度 ${st.unique} / 12 件后可申请星际特级馆升格（每枚时空碎片永久全收益 +25%）。`;
-    btnPrestige.textContent = `需收录 12 件 (${st.unique}/12)`;
-    btnPrestige.disabled = true;
+    ttCode.textContent = 'CORE';
+    ttLv.textContent = `碎片 ${gameState.data.shards}`;
+    ttName.textContent = '星际特级馆 · 银河升格';
+    ttDesc.textContent = reward > 0
+      ? `立即升格获得 +${reward} 枚时空碎片（永久全收益 +${(gameState.data.shards + reward) * 25}%），永久保留图鉴！`
+      : `需收录至少 12 件不同遗物方可升格（当前 ${st.unique}/12）。`;
+    ttBuyBtn.textContent = reward > 0 ? `升格 +${reward}` : `${st.unique}/12`;
+    ttBuyBtn.disabled = reward <= 0;
+    ttBuyBtn.onclick = () => {
+      if (gameState.performPrestige()) {
+        soundEngine.playUpgrade();
+        skillTree.emitNodeUpgradeBurst('core');
+        renderTreeTooltip('core');
+        renderMainHud();
+      }
+    };
+    return;
   }
+
+  const node = TECH_NODES.find(n => n.id === nodeId);
+  if (!node) return;
+  const lv = gameState.getTechLevel(nodeId);
+  const unlocked = gameState.isTechUnlocked(node);
+  const maxed = lv >= node.maxLevel;
+  const cost = getTechCost(node, lv);
+  const canBuy = unlocked && !maxed && gameState.data.credits >= cost;
+
+  ttCode.textContent = node.code;
+  ttLv.textContent = `LV ${lv}/${node.maxLevel}`;
+  ttName.textContent = unlocked ? node.name : '未解锁科技节点';
+  ttDesc.textContent = unlocked ? node.desc : '需先点亮上一级相连节点。';
+
+  if (!unlocked) {
+    ttBuyBtn.textContent = '已锁定';
+    ttBuyBtn.disabled = true;
+  } else if (maxed) {
+    ttBuyBtn.textContent = '已满级';
+    ttBuyBtn.disabled = true;
+  } else {
+    ttBuyBtn.textContent = `${fmt(cost)} CR`;
+    ttBuyBtn.disabled = !canBuy;
+  }
+
+  ttBuyBtn.onclick = () => {
+    if (gameState.buyTech(nodeId)) {
+      soundEngine.playUpgrade();
+      skillTree.emitNodeUpgradeBurst(nodeId);
+      renderTreeTooltip(nodeId);
+      renderMainHud();
+    }
+  };
 }
 
-// ===== 渲染图鉴档案 =====
+// ===== 渲染图鉴弹窗 =====
 function renderArchive() {
   const st = gameState.getCollectionStats();
-  archiveTitle.textContent = `遗物档案 ${st.unique} / ${st.total}`;
+  archiveTitle.textContent = `馆藏 ${st.unique} / ${st.total}`;
 
-  const activeIds = new Set(gameState.getActiveExhibitions().map(e => e.id));
+  const activeSet = new Set(gameState.getActiveExhibitions().map(e => e.id));
   exhibitionList.innerHTML = EXHIBITIONS.map(ex => `
-    <div class="ex-card ${activeIds.has(ex.id) ? 'active' : ''}">
-      <div class="ex-card-title">${ex.code} ${ex.name}</div>
-      <div>${ex.bonusLabel} ${activeIds.has(ex.id) ? '· 已生效' : '· 未集齐'}</div>
+    <div class="ex-pill ${activeSet.has(ex.id) ? 'active' : ''}">
+      ${ex.name} · ${ex.bonusLabel}
     </div>
   `).join('');
 
@@ -330,7 +314,7 @@ function renderArchive() {
       const grade = getConditionGrade(count);
       item.className = 'arc-item';
       item.innerHTML = `<img src="${tex.dataUrl}" alt="${relic.name}" loading="lazy" /><span class="arc-count">${grade.code} ×${count}</span>`;
-      item.onclick = () => openRelicInspect(relic, count, 'archive');
+      item.onclick = () => openInspect(relic, count, 'archive');
     } else {
       item.className = 'arc-item locked';
       item.innerHTML = `<span>${relic.id}</span><span>${RARITY[relic.rarity].rank}</span>`;
@@ -339,53 +323,81 @@ function renderArchive() {
   });
 }
 
-// ===== Tab 切换 =====
-function switchTab(tab, resetInspect = true) {
-  currentTab = tab;
-  Object.entries(views).forEach(([k, el]) => el.classList.toggle('active', k === tab));
-  document.querySelectorAll('.tab-item').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.tab === tab);
+// ===== 渲染主场景悬浮游戏 HUD =====
+function renderMainHud() {
+  hudCredits.textContent = fmt(gameState.data.credits);
+  hudIncome.textContent = `+${fmt(gameState.getEstimatedIncomePerSec())} / SEC`;
+  const st = gameState.getCollectionStats();
+  hudDex.textContent = `${st.unique}/${st.total}`;
+
+  const activeEx = gameState.getActiveExhibitions();
+  hudSynergyPills.innerHTML = activeEx.map(ex => `<span class="syn-tag">${ex.name} ${ex.bonusLabel}</span>`).join('');
+
+  const curStratum = STRATA[unpackStage.selectedIdx];
+  const cost = gameState.getCurrentBagCost(curStratum);
+  heroPricePill.textContent = cost === 0 ? '免费首袋' : `${fmt(cost)} CR`;
+
+  const hasAffordableTech = TECH_NODES.some(n => {
+    if (!gameState.isTechUnlocked(n)) return false;
+    const lv = gameState.getTechLevel(n.id);
+    return lv < n.maxLevel && gameState.data.credits >= getTechCost(n, lv);
   });
+  dotTech.classList.toggle('hidden', !hasAffordableTech);
 
-  unpackStage.setActive(tab === 'unpack');
-  museumCanvas.setActive(tab === 'hall');
-
-  if (tab === 'unpack') {
-    if (resetInspect && unpackStage.state === 'INSPECT') unpackStage.returnToSelect();
-    renderStratumBar();
-  } else if (tab === 'hall') {
-    renderHallHud();
-  } else if (tab === 'tech') {
-    renderTechTree();
-  } else if (tab === 'archive') {
-    renderArchive();
+  if (activeOverlay === 'tree') {
+    renderTreeTooltip(skillTree.selectedId);
   }
-  renderTopMetrics();
 }
 
-// ===== 事件绑定 =====
-document.querySelectorAll('.tab-item').forEach(btn => {
-  btn.onclick = () => {
-    soundEngine.playClick();
-    switchTab(btn.dataset.tab);
-  };
-});
+// ===== 按钮事件绑定 =====
+document.getElementById('btn-open-unpack').onclick = () => {
+  soundEngine.playClick();
+  unpackStage.returnToSelect();
+  setOverlay('unpack');
+};
+
+document.getElementById('btn-open-tree').onclick = () => {
+  soundEngine.playClick();
+  setOverlay('tree');
+};
+
+document.getElementById('btn-open-archive').onclick = () => {
+  soundEngine.playClick();
+  setOverlay('archive');
+};
+
+document.getElementById('btn-ping-crowd').onclick = () => {
+  museum.triggerSonarPulse();
+};
+
+document.getElementById('btn-close-unpack').onclick = () => {
+  soundEngine.playClick();
+  setOverlay(null);
+};
+
+document.getElementById('btn-close-tree').onclick = () => {
+  soundEngine.playClick();
+  setOverlay(null);
+};
+
+document.getElementById('btn-close-archive').onclick = () => {
+  soundEngine.playClick();
+  setOverlay(null);
+};
 
 document.getElementById('btn-bag-prev').onclick = () => unpackStage.switchStratum(-1);
 document.getElementById('btn-bag-next').onclick = () => unpackStage.switchStratum(1);
 btnTripleToggle.onclick = () => {
   soundEngine.playClick();
   gameState.toggleTripleMode();
-  renderStratumBar();
+  renderStratumReadout();
 };
 
 document.getElementById('btn-tear-back').onclick = () => {
-  // 未撕开返回则全额退还刚扣的费用（防误点扣钱！）
   if (pendingDraw && !pendingDraw._recorded) {
     const s = STRATA.find(x => x.id === pendingDraw.stratumId);
     if (s && !(gameState.data.freeStarterBag && s.id === 'S01')) {
-      const refund = gameState.getCurrentBagCost(s);
-      gameState.addCredits(refund);
+      gameState.addCredits(gameState.getCurrentBagCost(s));
     }
   }
   soundEngine.playClick();
@@ -399,7 +411,7 @@ btnRevealSkip.onclick = () => unpackStage.skipToSummary();
 document.getElementById('btn-sum-hall').onclick = () => {
   soundEngine.playClick();
   unpackStage.returnToSelect();
-  switchTab('hall');
+  setOverlay(null);
 };
 document.getElementById('btn-sum-again').onclick = () => {
   soundEngine.playClick();
@@ -408,36 +420,23 @@ document.getElementById('btn-sum-again').onclick = () => {
 
 document.getElementById('btn-inspect-back').onclick = () => {
   soundEngine.playClick();
-  if (inspectReturnTab === 'hall' || inspectReturnTab === 'archive') {
-    unpackStage.returnToSelect();
-    switchTab(inspectReturnTab);
-  } else {
+  if (inspectOrigin === 'summary') {
     unpackStage.exitInspect();
-  }
-};
-
-document.getElementById('btn-goto-unpack').onclick = () => {
-  soundEngine.playClick();
-  switchTab('unpack');
-};
-
-btnPrestige.onclick = () => {
-  if (gameState.performPrestige()) {
-    soundEngine.playUpgrade();
-    renderTechTree();
-    renderHallHud();
-    switchTab('unpack');
+  } else if (inspectOrigin === 'archive') {
+    unpackStage.returnToSelect();
+    setOverlay('archive');
+  } else {
+    unpackStage.returnToSelect();
+    setOverlay(null);
   }
 };
 
 document.getElementById('btn-reset-save').onclick = () => {
-  if (window.confirm('确认清空全部考古记录与存档？')) {
+  if (window.confirm('确认重置全部考古进度？')) {
     gameState.resetAll();
-    unpackStage.returnToSelect();
+    museum.syncExhibits();
     renderArchive();
-    renderTechTree();
-    renderHallHud();
-    renderStratumBar();
+    renderMainHud();
   }
 };
 
@@ -450,29 +449,29 @@ btnSound.onclick = () => {
 };
 
 window.addEventListener('keydown', (e) => {
-  if (currentTab !== 'unpack') return;
-  if (unpackStage.state === 'SELECT') {
-    if (e.key === 'ArrowLeft') unpackStage.switchStratum(-1);
-    else if (e.key === 'ArrowRight') unpackStage.switchStratum(1);
-    else if (e.key === 'Enter' || e.key === ' ') tryOpenStratum(STRATA[unpackStage.selectedIdx]);
-  } else if (unpackStage.state === 'TEAR') {
-    if (e.key === 'Enter' || e.key === ' ') unpackStage.triggerQuickTear();
-  } else if (unpackStage.state === 'REVEAL') {
-    if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowUp' || e.key === 'ArrowRight') {
+  if (e.key === 'Escape' && activeOverlay) {
+    if (activeOverlay === 'unpack' && unpackStage.state === 'INSPECT') {
+      document.getElementById('btn-inspect-back').click();
+    } else if (activeOverlay === 'unpack' && unpackStage.state === 'SELECT') {
+      setOverlay(null);
+    } else if (activeOverlay !== 'unpack') {
+      setOverlay(null);
+    }
+    return;
+  }
+  if (activeOverlay === 'unpack') {
+    if (unpackStage.state === 'SELECT') {
+      if (e.key === 'ArrowLeft') unpackStage.switchStratum(-1);
+      else if (e.key === 'ArrowRight') unpackStage.switchStratum(1);
+      else if (e.key === 'Enter' || e.key === ' ') tryOpenStratum(STRATA[unpackStage.selectedIdx]);
+    } else if (unpackStage.state === 'TEAR' && (e.key === 'Enter' || e.key === ' ')) {
+      unpackStage.triggerQuickTear();
+    } else if (unpackStage.state === 'REVEAL' && [' ', 'Enter', 'ArrowUp', 'ArrowRight'].includes(e.key)) {
       e.preventDefault();
       unpackStage.nextCard();
     }
-  } else if (unpackStage.state === 'INSPECT' && e.key === 'Escape') {
-    document.getElementById('btn-inspect-back').click();
   }
 });
 
-gameState.subscribe(() => {
-  renderTopMetrics();
-  if (currentTab === 'tech') renderTechTree();
-});
-
-// 启动初始化
-renderStratumBar();
-renderTopMetrics();
-switchTab('unpack');
+gameState.subscribe(() => renderMainHud());
+renderMainHud();

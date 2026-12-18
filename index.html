@@ -3,199 +3,188 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
-  <title>E-WASTE MUSEUM 3026 // 电子垃圾考古馆</title>
+  <title>E-WASTE MUSEUM 3026</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Saira:wdth,wght@112.5..125,600..800&display=swap" rel="stylesheet" />
 </head>
-<body class="ef">
-  <!-- 顶部 3px 终末地三色标识条 -->
-  <div class="ef-tristrip" aria-hidden="true"><span></span><span></span><span></span></div>
+<body class="game-root">
+  <!-- ====== 1. 全屏常驻主世界：2.5D 考古博物馆 ====== -->
+  <canvas id="museum-canvas"></canvas>
 
-  <!-- 顶部深墨命令栏 -->
-  <header class="ef-cmdbar">
-    <div class="cmd-brand">
-      <span class="cmd-tag">3026</span>
-      <span class="cmd-title">电子垃圾考古馆</span>
+  <!-- ====== 2. 游戏内悬浮 HUD（无网页顶栏、无底部 App Tab 栏！） ====== -->
+  <div id="game-hud" class="game-hud">
+    <!-- 左上角：游戏资源表 -->
+    <div class="hud-top-left">
+      <div class="cr-box">
+        <div class="cr-tri"><span></span><span></span><span></span></div>
+        <div class="cr-main">
+          <span class="cr-prefix">CR</span>
+          <span id="hud-credits" class="cr-num">30</span>
+        </div>
+        <div class="cr-sub">
+          <span id="hud-income">+0 / SEC</span>
+          <span class="sep">│</span>
+          <span id="hud-dex">0/24</span>
+        </div>
+      </div>
+      <div id="hud-synergy-pills" class="hud-synergies"></div>
     </div>
 
-    <div class="cmd-metrics">
-      <div class="metric-cell">
-        <span class="metric-label">CREDITS</span>
-        <span id="hud-credits" class="metric-val signal">30</span>
-      </div>
-      <div class="metric-sep"></div>
-      <div class="metric-cell">
-        <span class="metric-label">FLOW</span>
-        <span id="hud-income" class="metric-val">+0/s</span>
-      </div>
-      <button id="btn-sound" class="cmd-icon-btn" aria-label="切换音效">
+    <!-- 右上角：紧凑游戏小图标键 -->
+    <div class="hud-top-right">
+      <button id="btn-open-archive" class="hud-sq-btn" title="馆藏图鉴">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+        <span>图鉴</span>
+      </button>
+      <button id="btn-sound" class="hud-sq-btn icon-only" title="音效">
         <svg id="ico-snd-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
         <svg id="ico-snd-off" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>
       </button>
     </div>
-  </header>
 
-  <!-- 主视口容器（手机全屏 / 桌面居中高定终端） -->
-  <main class="ef-viewport">
+    <!-- 底部悬浮游戏指令组（经典 Digseum 动作按钮布局） -->
+    <div class="hud-bottom-dock">
+      <button id="btn-open-tree" class="dock-btn side">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M9.8 10.2L6.5 7.5M14.2 10.2l3.3-2.7M9.8 13.8l-3.3 2.7M14.2 13.8l3.3 2.7"/></svg>
+        <span>科技树</span>
+        <i id="dot-tech" class="alert-pip hidden"></i>
+      </button>
 
-    <!-- ===== VIEW 1: 拆封台 (UNPACK - 3D WebGL) ===== -->
-    <section id="view-unpack" class="view-pane active">
-      <canvas id="unpack-canvas"></canvas>
+      <button id="btn-open-unpack" class="dock-btn hero">
+        <span class="hero-en">UNSEAL BAG</span>
+        <span id="hero-unpack-label" class="hero-cn">拆封考古袋</span>
+        <span id="hero-price-pill" class="hero-cost">免费首袋</span>
+      </button>
 
-      <!-- 选袋顶条：极简地层价格与叠袋模式（无底部废话！） -->
-      <div id="unpack-select-hud" class="unpack-overlay active">
-        <div class="stratum-bar">
-          <div class="stratum-meta">
-            <span id="stratum-code" class="ef-eyebrow">// STRATUM-01 · 2000s</span>
-            <span id="stratum-price" class="price-tag">免费首袋</span>
-          </div>
-          <button id="btn-triple-toggle" class="ef-chip-btn hidden">×1 单袋</button>
+      <button id="btn-ping-crowd" class="dock-btn side">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
+        <span>招客波</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ====== 3. 覆盖层 A：3D 考古真空袋拆封台 & 360° 鉴赏 ====== -->
+  <div id="overlay-unpack" class="game-overlay hidden">
+    <canvas id="unpack-canvas"></canvas>
+
+    <!-- 选袋态：顶部紧凑地层切换 + 关闭返回展厅 -->
+    <div id="unpack-select-hud" class="unpack-hud active">
+      <div class="unpack-top-row">
+        <button id="btn-close-unpack" class="ef-cut-btn dark">← 回展厅</button>
+        <div class="stratum-readout">
+          <span id="stratum-code" class="readout-code">STRATUM-01</span>
+          <span id="stratum-price" class="readout-price">免费首袋</span>
         </div>
-
-        <button id="btn-bag-prev" class="ef-side-btn left" aria-label="上一地层">‹</button>
-        <button id="btn-bag-next" class="ef-side-btn right" aria-label="下一地层">›</button>
-
-        <div id="stratum-lock-banner" class="lock-banner hidden">
-          <span>地层未钻探 · 前往【科技】解锁</span>
-        </div>
+        <button id="btn-triple-toggle" class="ef-cut-btn signal hidden">×1</button>
       </div>
 
-      <!-- 撕袋状态（零遮挡袋口提示，仅底部两个切角机械键） -->
-      <div id="unpack-tear-hud" class="unpack-overlay">
-        <div class="unpack-bottom-bar">
-          <button id="btn-tear-back" class="ef-btn">返回</button>
-          <button id="btn-tear-fast" class="ef-btn primary">划开</button>
-        </div>
+      <button id="btn-bag-prev" class="bag-arrow left" aria-label="上一地层">‹</button>
+      <button id="btn-bag-next" class="bag-arrow right" aria-label="下一地层">›</button>
+
+      <div id="stratum-lock-banner" class="bag-lock-tag hidden">需在科技树钻探此地层</div>
+    </div>
+
+    <!-- 撕袋态（零遮挡袋口！） -->
+    <div id="unpack-tear-hud" class="unpack-hud">
+      <div class="unpack-action-bar">
+        <button id="btn-tear-back" class="ef-cut-btn dark">取消</button>
+        <button id="btn-tear-fast" class="ef-cut-btn signal">划开</button>
       </div>
+    </div>
 
-      <!-- 逐张翻卡状态 -->
-      <div id="unpack-reveal-hud" class="unpack-overlay">
-        <div class="reveal-top-strip">
-          <span id="reveal-rare-flag" class="rare-flag hidden">RARE LOT // 异常高危神袋</span>
-          <div class="reveal-counter">
-            <span id="reveal-index" class="ef-num">01 / 05</span>
-            <span id="reveal-rank" class="rank-badge">COMMON</span>
-            <span id="reveal-tag-status" class="status-flag hidden">NEW</span>
-          </div>
-        </div>
-
-        <div class="unpack-bottom-bar">
-          <button id="btn-reveal-skip" class="ef-btn hidden">全部揭晓</button>
-          <button id="btn-reveal-next" class="ef-btn primary">下一件</button>
-        </div>
-      </div>
-
-      <!-- 拆封结算清单 -->
-      <div id="unpack-summary-hud" class="unpack-overlay summary-layer">
-        <div class="summary-wrap">
-          <div class="summary-head">
-            <div>
-              <div class="ef-eyebrow">// EXCAVATION REPORT</div>
-              <h2>出土登记完成</h2>
-            </div>
-            <span id="summary-rare-flag" class="rare-flag hidden">RARE LOT</span>
-          </div>
-          <div id="summary-grid" class="summary-grid"></div>
-          <div class="summary-actions">
-            <button id="btn-sum-hall" class="ef-btn">前往展馆</button>
-            <button id="btn-sum-again" class="ef-btn primary">继续拆封</button>
-          </div>
+    <!-- 翻卡态 -->
+    <div id="unpack-reveal-hud" class="unpack-hud">
+      <div class="reveal-hud-top">
+        <span id="reveal-rare-flag" class="rare-pill hidden">RARE LOT // 异常神袋</span>
+        <div class="reveal-pill">
+          <span id="reveal-index">01/05</span>
+          <span class="sep">│</span>
+          <span id="reveal-rank">COMMON</span>
+          <span id="reveal-tag-status" class="status-pip hidden">NEW</span>
         </div>
       </div>
 
-      <!-- 360° 标本鉴赏 -->
-      <div id="unpack-inspect-hud" class="unpack-overlay">
-        <div class="inspect-head">
-          <button id="btn-inspect-back" class="ef-btn">← 返回</button>
-          <span id="inspect-meta" class="inspect-code">R-001 │ G-1</span>
-        </div>
-        <div class="inspect-foot">
-          <div id="inspect-title" class="inspect-title">滚轮机械鼠标</div>
-          <div id="inspect-desc" class="inspect-desc"></div>
-        </div>
+      <div class="unpack-action-bar">
+        <button id="btn-reveal-skip" class="ef-cut-btn dark hidden">全开</button>
+        <button id="btn-reveal-next" class="ef-cut-btn signal">下一件</button>
       </div>
-    </section>
+    </div>
 
-    <!-- ===== VIEW 2: 考古展馆 (HALL - 2.5D Canvas) ===== -->
-    <section id="view-hall" class="view-pane">
-      <div class="hall-topbar">
-        <div class="hall-stat">
-          <span class="ef-eyebrow">// EXHIBITION HALL</span>
-          <span id="hall-slots-info" class="hall-count">陈列 0 / 6</span>
-        </div>
-        <div id="hall-synergy-bar" class="synergy-tags"></div>
-      </div>
-      <div class="hall-canvas-wrap">
-        <canvas id="museum-canvas"></canvas>
-      </div>
-      <div id="hall-empty-tip" class="hall-empty hidden">
-        <div class="ef-eyebrow">// NO SPECIMENS DISPLAYED</div>
-        <p>展馆目前空置，拆封一袋考古密封袋即可自动上架迎客</p>
-        <button id="btn-goto-unpack" class="ef-btn primary">前往拆封台</button>
-      </div>
-    </section>
-
-    <!-- ===== VIEW 3: 考古科技树 (TECH) ===== -->
-    <section id="view-tech" class="view-pane scroll-pane">
-      <div class="pane-header">
-        <div class="ef-eyebrow">// RESEARCH & EXCAVATION TECH</div>
-        <h2>考古科技与地层钻探</h2>
-      </div>
-
-      <div id="tech-list" class="tech-sections"></div>
-
-      <!-- 银河升格面板 -->
-      <div class="prestige-box">
-        <div class="prestige-head">
+    <!-- 拆封结算 -->
+    <div id="unpack-summary-hud" class="unpack-hud summary-scrim">
+      <div class="summary-board">
+        <div class="summary-board-head">
           <div>
-            <div class="ef-eyebrow">// GALACTIC ACCREDITATION</div>
-            <h3>申请升格：星际特级博物馆</h3>
+            <span class="mini-en">// EXCAVATION LOOT</span>
+            <h2>出土收获 · 已自动上架展厅</h2>
           </div>
-          <span id="prestige-shards-badge" class="ef-code-tag">碎片 0</span>
+          <span id="summary-rare-flag" class="rare-pill hidden">RARE LOT</span>
         </div>
-        <p id="prestige-desc" class="prestige-desc">收录至少 12 件不同遗物后可触发升格，永久保留图鉴并获得时空碎片（每枚永久全收益 +25%）。</p>
-        <button id="btn-prestige" class="ef-btn primary" disabled>尚未达标</button>
+        <div id="summary-grid" class="summary-grid"></div>
+        <div class="summary-board-foot">
+          <button id="btn-sum-hall" class="ef-cut-btn dark">回展厅收钱</button>
+          <button id="btn-sum-again" class="ef-cut-btn signal">再拆一袋</button>
+        </div>
       </div>
-    </section>
+    </div>
 
-    <!-- ===== VIEW 4: 馆藏图鉴 (ARCHIVE) ===== -->
-    <section id="view-archive" class="view-pane scroll-pane">
-      <div class="pane-header row-between">
+    <!-- 360° 标本鉴赏 -->
+    <div id="unpack-inspect-hud" class="unpack-hud">
+      <div class="unpack-top-row">
+        <button id="btn-inspect-back" class="ef-cut-btn dark">← 返回</button>
+        <span id="inspect-meta" class="readout-code dark-bg">R-001 │ G-1</span>
+      </div>
+      <div class="inspect-card-note">
+        <div id="inspect-title" class="inspect-name"></div>
+        <div id="inspect-desc" class="inspect-appraisal"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== 4. 覆盖层 B：真正的《Digseum》放射状节点连线科技树！ ====== -->
+  <div id="overlay-tree" class="game-overlay tree-overlay hidden">
+    <canvas id="tree-canvas"></canvas>
+
+    <div class="tree-top-bar">
+      <button id="btn-close-tree" class="ef-cut-btn signal">← 回展厅</button>
+      <div class="tree-title-box">
+        <span class="mini-en">RESEARCH MATRIX // DRAG TO PAN</span>
+        <span id="tree-cr-val" class="tree-cr">CR 30</span>
+      </div>
+    </div>
+
+    <!-- 底部选中节点悬浮游戏 Tooltip -->
+    <div id="tree-tooltip" class="tree-tooltip hidden">
+      <div class="tt-left">
+        <div class="tt-meta">
+          <span id="tt-code" class="tt-code">T-01</span>
+          <span id="tt-lv" class="tt-lv">LV 0/1</span>
+        </div>
+        <div id="tt-name" class="tt-name">紫外透视鉴宝灯</div>
+        <div id="tt-desc" class="tt-desc">拆袋前袋口透出最高稀有度光色</div>
+      </div>
+      <button id="tt-buy-btn" class="ef-cut-btn signal">45 CR</button>
+    </div>
+  </div>
+
+  <!-- ====== 5. 覆盖层 C：图鉴收集柜（游戏内抽屉弹窗） ====== -->
+  <div id="overlay-archive" class="game-overlay archive-overlay hidden">
+    <div class="archive-board">
+      <div class="archive-head">
         <div>
-          <div class="ef-eyebrow">// ARCHAEOLOGICAL ARCHIVE</div>
-          <h2 id="archive-title">遗物档案 0 / 24</h2>
+          <span class="mini-en">// SPECIMEN ARCHIVE</span>
+          <h2 id="archive-title">馆藏 0 / 24</h2>
         </div>
-        <button id="btn-reset-save" class="ef-btn danger-ghost">重置档案</button>
+        <div class="archive-head-btns">
+          <button id="btn-reset-save" class="ef-cut-btn danger">重置</button>
+          <button id="btn-close-archive" class="ef-cut-btn dark">✕</button>
+        </div>
       </div>
-
-      <div id="exhibition-list" class="exhibition-strip"></div>
+      <div id="exhibition-list" class="exhibition-row"></div>
       <div id="archive-grid" class="archive-grid"></div>
-    </section>
-
-  </main>
-
-  <!-- 底部固定 4-Tab 工业切角导航栏（大拇指热区） -->
-  <nav class="ef-tabbar" aria-label="主导航">
-    <button class="tab-item" data-tab="hall">
-      <span class="tab-en">01 HALL</span>
-      <span class="tab-cn">展馆</span>
-    </button>
-    <button class="tab-item active" data-tab="unpack">
-      <span class="tab-en">02 UNPACK</span>
-      <span class="tab-cn">拆封</span>
-      <span id="tab-unpack-dot" class="tab-dot hidden"></span>
-    </button>
-    <button class="tab-item" data-tab="tech">
-      <span class="tab-en">03 TECH</span>
-      <span class="tab-cn">科技</span>
-      <span id="tab-tech-dot" class="tab-dot hidden"></span>
-    </button>
-    <button class="tab-item" data-tab="archive">
-      <span class="tab-en">04 ARCHIVE</span>
-      <span class="tab-cn">图鉴</span>
-    </button>
-  </nav>
+    </div>
+  </div>
 
   <script type="module" src="/src/main.js"></script>
 </body>
