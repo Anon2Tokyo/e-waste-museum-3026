@@ -29,51 +29,51 @@ export function getConditionGrade(count) {
 export const STRATA = [
   {
     id: 'S01',
-    code: 'STRATUM-01',
+    code: '2000s',
     era: '2000s',
-    name: '千禧客厅与网吧层',
+    name: '千禧客厅与网吧袋',
     cost: 30,
     unlockTech: null,
-    bagColor: '#3a3d42',
-    bagAccent: '#FFFA00',
-    stripeColor: '#161616',
+    bagColor: '#D97348',
+    bagAccent: '#FFD46E',
+    stripeColor: '#8F3E22',
     desc: '出土 CRT、滚轮鼠、诺基亚与密保卡'
   },
   {
     id: 'S02',
-    code: 'STRATUM-02',
+    code: '2010s',
     era: '2010s',
-    name: '华强北与宿舍地层',
+    name: '华强北与宿舍袋',
     cost: 180,
     unlockTech: 'unlock_s02',
-    bagColor: '#263342',
-    bagAccent: '#38BDF8',
-    stripeColor: '#111827',
+    bagColor: '#4882B4',
+    bagAccent: '#FFF3C4',
+    stripeColor: '#274C6E',
     desc: '出土打结耳机、砖头充电宝与矿卡'
   },
   {
     id: 'S03',
-    code: 'STRATUM-03',
+    code: '2020s',
     era: '2020s',
-    name: '硅谷与打工人废墟',
+    name: '硅谷打工人废墟袋',
     cost: 900,
     unlockTech: 'unlock_s03',
-    bagColor: '#36293d',
-    bagAccent: '#FF00F0',
-    stripeColor: '#17111c',
+    bagColor: '#8B5EA8',
+    bagAccent: '#FFD46E',
+    stripeColor: '#523269',
     desc: '出土青轴键盘、v12硬盘与比特币U盘'
   },
   {
     id: 'S04',
-    code: 'STRATUM-04',
+    code: '2026',
     era: '2026',
-    name: '奇点遗迹封存层',
+    name: '奇点遗迹典藏袋',
     cost: 3800,
     unlockTech: 'unlock_s04',
-    bagColor: '#1c2b24',
-    bagAccent: '#00FFA2',
-    stripeColor: '#0e1713',
-    desc: '高危地层：出土提示词石碑与黄金AGI核'
+    bagColor: '#4A8C64',
+    bagAccent: '#FFD46E',
+    stripeColor: '#285239',
+    desc: '出土提示词石碑、下班证与黄金AGI核'
   }
 ];
 

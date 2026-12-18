@@ -1,4 +1,4 @@
-import './styles/endfield.css';
+import './styles/digseum.css';
 import { STRATA, RELICS, RARITY, EXHIBITIONS, getConditionGrade, rollStratumPack } from './data/relics.js';
 import { TECH_NODES, getTechCost } from './data/techTree.js';
 import { gameState } from './core/gameState.js';
@@ -155,16 +155,16 @@ function renderStratumReadout() {
   const hasTriple = gameState.getTechLevel('triple_slash') > 0;
 
   unpackStage.syncBagCount(gameState.getActiveBagCount());
-  stratumCodeEl.textContent = `${s.code} · ${s.era}`;
+  stratumCodeEl.textContent = s.name;
 
   stratumPriceEl.classList.remove('locked', 'cant');
   if (!unlocked) {
-    stratumPriceEl.textContent = '未钻探';
+    stratumPriceEl.textContent = '未解锁';
     stratumPriceEl.classList.add('locked');
   } else if (cost === 0) {
     stratumPriceEl.textContent = '免费首袋';
   } else {
-    stratumPriceEl.textContent = `${fmt(cost)} CR`;
+    stratumPriceEl.textContent = `$${fmt(cost)}`;
     if (!canAfford) stratumPriceEl.classList.add('cant');
   }
 
@@ -230,7 +230,7 @@ function openInspect(relic, count, origin) {
 
 // ===== 渲染科技树底部游戏 Tooltip =====
 function renderTreeTooltip(nodeId) {
-  treeCrVal.textContent = `CR ${fmt(gameState.data.credits)}`;
+  treeCrVal.textContent = fmt(gameState.data.credits);
   if (!nodeId) {
     treeTooltip.classList.add('hidden');
     return;
@@ -273,13 +273,13 @@ function renderTreeTooltip(nodeId) {
   ttDesc.textContent = unlocked ? node.desc : '需先点亮上一级相连节点。';
 
   if (!unlocked) {
-    ttBuyBtn.textContent = '已锁定';
+    ttBuyBtn.textContent = '未解锁';
     ttBuyBtn.disabled = true;
   } else if (maxed) {
     ttBuyBtn.textContent = '已满级';
     ttBuyBtn.disabled = true;
   } else {
-    ttBuyBtn.textContent = `${fmt(cost)} CR`;
+    ttBuyBtn.textContent = `$ ${fmt(cost)}`;
     ttBuyBtn.disabled = !canBuy;
   }
 
@@ -326,16 +326,16 @@ function renderArchive() {
 // ===== 渲染主场景悬浮游戏 HUD =====
 function renderMainHud() {
   hudCredits.textContent = fmt(gameState.data.credits);
-  hudIncome.textContent = `+${fmt(gameState.getEstimatedIncomePerSec())} / SEC`;
+  hudIncome.textContent = `+${fmt(gameState.getEstimatedIncomePerSec())}/秒`;
   const st = gameState.getCollectionStats();
-  hudDex.textContent = `${st.unique}/${st.total}`;
+  hudDex.textContent = `${st.unique}/${st.total} 藏品`;
 
   const activeEx = gameState.getActiveExhibitions();
   hudSynergyPills.innerHTML = activeEx.map(ex => `<span class="syn-tag">${ex.name} ${ex.bonusLabel}</span>`).join('');
 
   const curStratum = STRATA[unpackStage.selectedIdx];
   const cost = gameState.getCurrentBagCost(curStratum);
-  heroPricePill.textContent = cost === 0 ? '免费首袋' : `${fmt(cost)} CR`;
+  heroPricePill.textContent = cost === 0 ? '免费首袋' : `$${fmt(cost)}`;
 
   const hasAffordableTech = TECH_NODES.some(n => {
     if (!gameState.isTechUnlocked(n)) return false;

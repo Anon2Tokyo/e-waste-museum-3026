@@ -36,46 +36,34 @@ export function drawRelicArtwork(ctx, relic, x, y, w, h) {
   const isCrown = Boolean(relic.crown);
   const isFull = Boolean(relic.fullArt);
 
-  // 1. 工业考古棚拍底板（纸灰 / 皇冠金黑 / 高级深灰）
-  const bg = ctx.createLinearGradient(0, 0, w, h);
+  // 1. Digseum 暖奶油复古藏品画框底色
+  const bg = ctx.createRadialGradient(w / 2, h * 0.45, 10, w / 2, h / 2, Math.max(w, h) * 0.72);
   if (isCrown) {
-    bg.addColorStop(0, '#1f1907');
-    bg.addColorStop(0.5, '#664a0a');
-    bg.addColorStop(1, '#1a1405');
+    bg.addColorStop(0, '#FFF4C4');
+    bg.addColorStop(0.55, '#E3A932');
+    bg.addColorStop(1, '#8C5912');
   } else if (isFull) {
-    bg.addColorStop(0, '#181a1f');
-    bg.addColorStop(0.55, '#2b2f38');
-    bg.addColorStop(1, '#121316');
+    bg.addColorStop(0, '#3C4A7A');
+    bg.addColorStop(1, '#1E2542');
   } else {
-    bg.addColorStop(0, '#ECECE7');
-    bg.addColorStop(1, '#DCDCD5');
+    bg.addColorStop(0, '#FFFDF7');
+    bg.addColorStop(1, '#EFE1C4');
   }
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
-  // 2. 极细工业坐标网格与对焦准星
-  ctx.strokeStyle = isCrown ? 'rgba(255,250,0,0.16)' : isFull ? 'rgba(255,255,255,0.08)' : 'rgba(22,22,22,0.07)';
-  ctx.lineWidth = 1;
-  const step = Math.round(w / 10);
-  for (let gx = step; gx < w; gx += step) {
-    ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke();
-  }
-  for (let gy = step; gy < h; gy += step) {
-    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
-  }
-
-  // 四角工业取景框
-  const m = 18;
-  const cl = 20;
-  ctx.strokeStyle = isCrown ? '#FFFA00' : isFull ? 'rgba(255,250,0,0.65)' : '#161616';
-  ctx.lineWidth = 2.5;
-  [[m, m, 1, 1], [w - m, m, -1, 1], [m, h - m, 1, -1], [w - m, h - m, -1, -1]].forEach(([cx, cy, dx, dy]) => {
+  // 柔和星芒放射装饰（复古贴纸感，无冷冰冰工业坐标线）
+  ctx.save();
+  ctx.strokeStyle = isCrown ? 'rgba(255,250,210,0.28)' : isFull ? 'rgba(255,255,255,0.1)' : 'rgba(138, 98, 58, 0.08)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
     ctx.beginPath();
-    ctx.moveTo(cx + dx * cl, cy);
-    ctx.lineTo(cx, cy);
-    ctx.lineTo(cx, cy + dy * cl);
+    ctx.moveTo(w / 2 + Math.cos(a) * w * 0.16, h / 2 + Math.sin(a) * h * 0.16);
+    ctx.lineTo(w / 2 + Math.cos(a) * w * 0.7, h / 2 + Math.sin(a) * h * 0.7);
     ctx.stroke();
-  });
+  }
+  ctx.restore();
 
   // 3. 居中绘制对应电子垃圾遗物（归一化 360x360）
   const s = Math.min(w, h) / 360;

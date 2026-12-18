@@ -3,27 +3,25 @@ import { gameState } from '../core/gameState.js';
 import { soundEngine } from '../core/soundEngine.js';
 
 /**
- * 真正的《Digseum》放射状节点连线科技树（Interactive Node Graph Canvas）
- * - 中央核心节点 CORE（银河升格）向四周放射出 3 条机械能量线
- * - 支持单指/鼠标拖拽平移，点选节点弹出底部游戏 Tooltip，升级时迸发酸黄像素火花！
+ * 原汁原味《Digseum》招牌「午夜星空梦境升级树（Dream Tree）」
+ * - 温柔深靛蓝夜空 + 闪烁小星点 + 暖金色星轨连线 + 圆润厚描边徽章节点
  */
 const NODE_LAYOUT = {
-  // 中央核心：银河升格
   core:          { x: 0,    y: 0,    parent: null,          isCore: true, icon: '★' },
-  // 左侧分支：手撕强化 (UNPACK)
-  uv_scanner:    { x: -125, y: 0,    parent: 'core',        icon: 'UV' },
-  luck_detector: { x: -250, y: -62,  parent: 'uv_scanner',  icon: '✦' },
-  bag_expand:    { x: -250, y: 62,   parent: 'uv_scanner',  icon: '+2' },
-  triple_slash:  { x: -375, y: 62,   parent: 'bag_expand',  icon: '×3' },
-  // 右侧分支：展馆经营 (HALL)
-  hall_slots:    { x: 125,  y: -58,  parent: 'core',        icon: '田' },
-  star_promo:    { x: 125,  y: 58,   parent: 'core',        icon: '▲' },
-  ticket_price:  { x: 250,  y: 58,   parent: 'star_promo',  icon: 'CR' },
-  vip_tour:      { x: 375,  y: 58,   parent: 'ticket_price',icon: 'VIP' },
-  // 上方分支：地层钻探 (STRATA)
-  unlock_s02:    { x: 0,    y: -125, parent: 'core',        icon: 'S2' },
-  unlock_s03:    { x: 0,    y: -240, parent: 'unlock_s02',  icon: 'S3' },
-  unlock_s04:    { x: 0,    y: -355, parent: 'unlock_s03',  icon: 'S4' }
+  // 左：手撕盲袋强化
+  uv_scanner:    { x: -120, y: 0,    parent: 'core',        icon: '光' },
+  luck_detector: { x: -240, y: -62,  parent: 'uv_scanner',  icon: '运' },
+  bag_expand:    { x: -240, y: 62,   parent: 'uv_scanner',  icon: '+2' },
+  triple_slash:  { x: -360, y: 62,   parent: 'bag_expand',  icon: '×3' },
+  // 右：博物馆经营
+  hall_slots:    { x: 120,  y: -58,  parent: 'core',        icon: '柜' },
+  star_promo:    { x: 120,  y: 58,   parent: 'core',        icon: '客' },
+  ticket_price:  { x: 240,  y: 58,   parent: 'star_promo',  icon: '$' },
+  vip_tour:      { x: 360,  y: 58,   parent: 'ticket_price',icon: '王' },
+  // 上：新年代遗址
+  unlock_s02:    { x: 0,    y: -120, parent: 'core',        icon: '10s' },
+  unlock_s03:    { x: 0,    y: -230, parent: 'unlock_s02',  icon: '20s' },
+  unlock_s04:    { x: 0,    y: -340, parent: 'unlock_s03',  icon: '26' }
 };
 
 export class SkillTreeCanvas {
@@ -34,14 +32,24 @@ export class SkillTreeCanvas {
 
     this.active = false;
     this.panX = 0;
-    this.panY = 40;
+    this.panY = 48;
     this.selectedId = 'uv_scanner';
     this.sparks = [];
+    this.stars = [];
     this.dragging = false;
     this.dragMoved = false;
     this.lastX = 0;
     this.lastY = 0;
     this.t = 0;
+
+    for (let i = 0; i < 65; i++) {
+      this.stars.push({
+        x: Math.random(),
+        y: Math.random(),
+        r: 1 + Math.random() * 2.2,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
 
     this._bindEvents();
     this.resize();
@@ -52,7 +60,6 @@ export class SkillTreeCanvas {
     this.active = val;
     if (val) {
       this.resize();
-      // 自动居中稍微偏下方便看到上方地层线
       this.panX = 0;
       this.panY = 48;
       this.onSelectNode?.(this.selectedId);
@@ -73,19 +80,13 @@ export class SkillTreeCanvas {
     if (!pos) return;
     for (let i = 0; i < 24; i++) {
       const a = Math.random() * Math.PI * 2;
-      const sp = 50 + Math.random() * 140;
-      this.sparks.push({
-        x: pos.x,
-        y: pos.y,
-        vx: Math.cos(a) * sp,
-        vy: Math.sin(a) * sp,
-        life: 0.55
-      });
+      const sp = 50 + Math.random() * 130;
+      this.sparks.push({ x: pos.x, y: pos.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.6 });
     }
   }
 
   _screenToWorld(sx, sy) {
-    const scale = this.w < 460 ? 0.78 : 1.0;
+    const scale = this.w < 460 ? 0.8 : 1.0;
     return {
       x: (sx - this.w / 2 - this.panX) / scale,
       y: (sy - this.h / 2 - this.panY) / scale
@@ -94,7 +95,6 @@ export class SkillTreeCanvas {
 
   _bindEvents() {
     window.addEventListener('resize', () => this.resize());
-
     const getXY = (e) => {
       const s = e.touches && e.touches.length ? e.touches[0] : (e.changedTouches && e.changedTouches.length ? e.changedTouches[0] : e);
       return { x: s.clientX, y: s.clientY };
@@ -116,7 +116,7 @@ export class SkillTreeCanvas {
       const dy = y - this.lastY;
       if (Math.hypot(dx, dy) > 3) this.dragMoved = true;
       this.panX = Math.max(-360, Math.min(360, this.panX + dx));
-      this.panY = Math.max(-280, Math.min(360, this.panY + dy));
+      this.panY = Math.max(-260, Math.min(360, this.panY + dy));
       this.lastX = x;
       this.lastY = y;
     };
@@ -163,33 +163,37 @@ export class SkillTreeCanvas {
 
   _draw() {
     const ctx = this.ctx;
-    const scale = this.w < 460 ? 0.78 : 1.0;
+    const scale = this.w < 460 ? 0.8 : 1.0;
 
-    // 1. 深墨工业蓝图背景 + 动态网格
-    ctx.fillStyle = '#14161A';
+    // 1. 温柔午夜靛蓝星空背景（Digseum Dream Tree 灵魂氛围！）
+    const bg = ctx.createRadialGradient(this.w / 2, this.h / 2, 40, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.8);
+    bg.addColorStop(0, '#273157');
+    bg.addColorStop(1, '#161B33');
+    ctx.fillStyle = bg;
     ctx.fillRect(0, 0, this.w, this.h);
 
-    ctx.strokeStyle = 'rgba(255,255,255,0.045)';
-    ctx.lineWidth = 1;
-    const step = 36;
-    const ox = ((this.panX % step) + step) % step;
-    const oy = ((this.panY % step) + step) % step;
-    for (let x = ox; x < this.w; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, this.h); ctx.stroke(); }
-    for (let y = oy; y < this.h; y += step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(this.w, y); ctx.stroke(); }
+    // 缓缓闪烁的小星星
+    for (const st of this.stars) {
+      const a = 0.25 + 0.65 * (0.5 + 0.5 * Math.sin(this.t * 2.2 + st.phase));
+      ctx.fillStyle = `rgba(255, 245, 214, ${a})`;
+      ctx.beginPath();
+      ctx.arc(st.x * this.w, st.y * this.h, st.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.save();
     ctx.translate(this.w / 2 + this.panX, this.h / 2 + this.panY);
     ctx.scale(scale, scale);
 
-    // 区域水印标签
-    ctx.fillStyle = 'rgba(255,255,255,0.12)';
-    ctx.font = '800 13px "Saira", monospace';
+    // 分区柔和标签
+    ctx.fillStyle = 'rgba(255, 249, 236, 0.35)';
+    ctx.font = '800 13px "PingFang SC", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('// STRATA DRILLING · 地层钻探', 0, -405);
-    ctx.fillText('// UNPACK TECH · 手撕强化', -250, -118);
-    ctx.fillText('// HALL OPS · 展馆经营', 240, -118);
+    ctx.fillText('新遗址解锁', 0, -390);
+    ctx.fillText('手撕强化', -240, -112);
+    ctx.fillText('展馆扩建', 240, -112);
 
-    // 2. 绘制机械能量连线
+    // 2. 星轨连线
     for (const [id, layout] of Object.entries(NODE_LAYOUT)) {
       if (!layout.parent) continue;
       const p = NODE_LAYOUT[layout.parent];
@@ -197,33 +201,33 @@ export class SkillTreeCanvas {
       const unlocked = node ? gameState.isTechUnlocked(node) : true;
       const bought = node ? gameState.getTechLevel(id) > 0 : false;
 
-      ctx.strokeStyle = bought ? '#FFFA00' : unlocked ? '#7A7F8A' : '#2C2F36';
-      ctx.lineWidth = bought ? 3.5 : 2;
+      ctx.strokeStyle = bought ? '#FFD46E' : unlocked ? 'rgba(255,249,236,0.45)' : 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = bought ? 4.5 : 3;
+      ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(p.x, p.y);
       ctx.lineTo(layout.x, layout.y);
       ctx.stroke();
     }
 
-    // 3. 绘制所有放射节点方块
+    // 3. 圆润可爱的徽章节点
     for (const [id, layout] of Object.entries(NODE_LAYOUT)) {
       const isSelected = this.selectedId === id;
 
       if (layout.isCore) {
         const reward = gameState.getPrestigeRewardShards();
         const r = 34;
-        ctx.fillStyle = reward > 0 ? '#FFFA00' : '#1E222A';
-        ctx.strokeStyle = isSelected ? '#FFFFFF' : '#FFFA00';
-        ctx.lineWidth = isSelected ? 4 : 2.5;
-        ctx.fillRect(layout.x - r, layout.y - r, r * 2, r * 2);
-        ctx.strokeRect(layout.x - r, layout.y - r, r * 2, r * 2);
+        ctx.fillStyle = reward > 0 ? '#F5B841' : '#33406E';
+        ctx.strokeStyle = isSelected ? '#FFF9EC' : '#FFD46E';
+        ctx.lineWidth = isSelected ? 4.5 : 3;
+        ctx.beginPath(); ctx.arc(layout.x, layout.y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-        ctx.fillStyle = reward > 0 ? '#141414' : '#FFFA00';
-        ctx.font = '900 16px "Saira", monospace';
+        ctx.fillStyle = reward > 0 ? '#3E2A20' : '#FFD46E';
+        ctx.font = '900 17px "PingFang SC", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('3026', layout.x, layout.y + 2);
-        ctx.font = '700 10px "PingFang SC", sans-serif';
-        ctx.fillText('银河升格', layout.x, layout.y + 18);
+        ctx.fillText('★', layout.x, layout.y - 2);
+        ctx.font = '800 11px "PingFang SC", sans-serif';
+        ctx.fillText('升格', layout.x, layout.y + 16);
         continue;
       }
 
@@ -237,43 +241,45 @@ export class SkillTreeCanvas {
 
       const s = 27;
 
-      // 可买节点呼吸脉冲外框
+      // 可买时柔和金色脉冲光环
       if (canBuy) {
-        const pulse = 3 + Math.sin(this.t * 6) * 2.5;
-        ctx.strokeStyle = 'rgba(255, 250, 0, 0.55)';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(layout.x - s - pulse, layout.y - s - pulse, (s + pulse) * 2, (s + pulse) * 2);
+        const pulse = 4 + Math.sin(this.t * 5) * 3;
+        ctx.strokeStyle = 'rgba(255, 212, 110, 0.65)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(layout.x - s - pulse, layout.y - s - pulse, (s + pulse) * 2, (s + pulse) * 2, 16);
+        ctx.stroke();
       }
 
-      // 节点方块本体（切角工业风）
-      ctx.fillStyle = maxed ? '#FFFA00' : lv > 0 ? '#2E3422' : unlocked ? '#232730' : '#181A1F';
-      ctx.strokeStyle = isSelected ? '#FFFFFF' : (maxed || canBuy) ? '#FFFA00' : unlocked ? '#6B7280' : '#2D3038';
-      ctx.lineWidth = isSelected ? 3.5 : 2;
-      ctx.fillRect(layout.x - s, layout.y - s, s * 2, s * 2);
-      ctx.strokeRect(layout.x - s, layout.y - s, s * 2, s * 2);
+      // 节点圆角方卡
+      ctx.fillStyle = maxed ? '#F5B841' : lv > 0 ? '#6BB37B' : unlocked ? '#FFF9EC' : '#242C4A';
+      ctx.strokeStyle = isSelected ? '#FF92B2' : (maxed || canBuy) ? '#FFD46E' : unlocked ? '#3E2A20' : '#3C4773';
+      ctx.lineWidth = isSelected ? 4 : 3;
+      ctx.beginPath();
+      ctx.roundRect(layout.x - s, layout.y - s, s * 2, s * 2, 13);
+      ctx.fill();
+      ctx.stroke();
 
-      // 节点图标
-      ctx.fillStyle = maxed ? '#141414' : unlocked ? '#FFFFFF' : '#4B505A';
-      ctx.font = '900 16px "Saira", sans-serif';
+      ctx.fillStyle = maxed ? '#3E2A20' : lv > 0 ? '#FFF9EC' : unlocked ? '#3E2A20' : '#64709E';
+      ctx.font = '900 16px "PingFang SC", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(unlocked ? layout.icon : '?', layout.x, layout.y + 6);
 
-      // 节点下方短名称 + 等级点
-      ctx.fillStyle = unlocked ? '#E5E7EB' : '#555A65';
-      ctx.font = '700 11px "PingFang SC", sans-serif';
+      ctx.fillStyle = unlocked ? '#FFF9EC' : '#64709E';
+      ctx.font = '800 11px "PingFang SC", sans-serif';
       ctx.fillText(unlocked ? node.name.replace(/^.*：/, '') : '???', layout.x, layout.y + s + 16);
 
       if (unlocked) {
-        ctx.fillStyle = maxed ? '#FFFA00' : '#9CA3AF';
-        ctx.font = '700 10px "Saira", monospace';
-        ctx.fillText(`${lv}/${node.maxLevel}`, layout.x, layout.y - s - 6);
+        ctx.fillStyle = maxed ? '#FFD46E' : '#B5C2EB';
+        ctx.font = '800 10px "PingFang SC", sans-serif';
+        ctx.fillText(`${lv}/${node.maxLevel}`, layout.x, layout.y - s - 7);
       }
     }
 
-    // 4. 升级粒子火花
+    // 4. 升级星尘粒子
     for (const sp of this.sparks) {
-      ctx.fillStyle = '#FFFA00';
-      ctx.fillRect(sp.x - 3, sp.y - 3, 6, 6);
+      ctx.fillStyle = '#FFD46E';
+      ctx.beginPath(); ctx.arc(sp.x, sp.y, 4, 0, Math.PI * 2); ctx.fill();
     }
 
     ctx.restore();
