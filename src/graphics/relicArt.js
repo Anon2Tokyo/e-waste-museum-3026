@@ -24,6 +24,8 @@ function notifyAssetLoaded(key) {
   for (const fn of loadListeners) fn(key);
 }
 
+const BASE = import.meta.env.BASE_URL;
+
 export function preloadAllGameSprites() {
   for (const r of RELICS) {
     if (relicImageCache.has(r.id)) continue;
@@ -33,7 +35,7 @@ export function preloadAllGameSprites() {
       relicImageCache.set(r.id, img);
       notifyAssetLoaded(r.id);
     };
-    img.src = `/assets/relics/${r.id}.png`;
+    img.src = `${BASE}assets/relics/${r.id}.png`;
   }
 
   for (const name of UI_SPRITE_FILES) {
@@ -44,7 +46,7 @@ export function preloadAllGameSprites() {
       uiImageCache.set(name, img);
       notifyAssetLoaded(name);
     };
-    img.src = `/assets/ui/${name}.png`;
+    img.src = `${BASE}assets/ui/${name}.png`;
   }
 }
 
@@ -57,7 +59,7 @@ export function preloadExternalRelicImage(relicId, onLoaded) {
     onLoaded?.(relicId);
     notifyAssetLoaded(relicId);
   };
-  img.src = `/assets/relics/${relicId}.png`;
+  img.src = `${BASE}assets/relics/${relicId}.png`;
 }
 
 export function getRelicImage(relicId) {

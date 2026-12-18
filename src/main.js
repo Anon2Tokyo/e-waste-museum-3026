@@ -249,14 +249,16 @@ function openInspect(relic, count, origin) {
   unpackStage.inspectRelic(relic, count, origin === 'summary' ? 'SUMMARY' : 'SELECT');
 }
 
+const BASE = import.meta.env.BASE_URL;
+
 // ===== 渲染 Digseum 原味「Upgrades」快捷升级弹窗（1:1 复刻 shot_5.jpg） =====
 const QUICK_UPGRADE_ITEMS = [
-  { id: 'hall_slots',    icon: '/assets/ui/pedestal_marble.png', stat: (lv) => `展位 ${6 + lv * 3} -> ${6 + (lv + 1) * 3} 格` },
-  { id: 'star_promo',    icon: '/assets/ui/icon_promo.png',      stat: (lv) => `客流 ×${(1 + lv * 0.35).toFixed(2)} -> ×${(1 + (lv + 1) * 0.35).toFixed(2)}` },
-  { id: 'ticket_price',  icon: '/assets/ui/pedestal_gold.png',   stat: (lv) => `门票 ×${(1 + lv * 0.45).toFixed(2)} -> ×${(1 + (lv + 1) * 0.45).toFixed(2)}` },
-  { id: 'uv_scanner',    icon: '/assets/ui/icon_uv.png',         stat: () => '拆袋前袋口透视最高稀有度微光' },
-  { id: 'bag_expand',    icon: '/assets/ui/icon_pack.png',       stat: () => '单袋出土遗物 5 -> 7 件' },
-  { id: 'triple_slash',  icon: '/assets/relics/R-022.png',       stat: () => '解锁 3 袋叠撕一刀斩（×3 爆闪）' }
+  { id: 'hall_slots',    icon: `${BASE}assets/ui/pedestal_marble.png`, stat: (lv) => `展位 ${6 + lv * 3} -> ${6 + (lv + 1) * 3} 格` },
+  { id: 'star_promo',    icon: `${BASE}assets/ui/icon_promo.png`,      stat: (lv) => `客流 ×${(1 + lv * 0.35).toFixed(2)} -> ×${(1 + (lv + 1) * 0.35).toFixed(2)}` },
+  { id: 'ticket_price',  icon: `${BASE}assets/ui/pedestal_gold.png`,   stat: (lv) => `门票 ×${(1 + lv * 0.45).toFixed(2)} -> ×${(1 + (lv + 1) * 0.45).toFixed(2)}` },
+  { id: 'uv_scanner',    icon: `${BASE}assets/ui/icon_uv.png`,         stat: () => '拆袋前袋口透视最高稀有度微光' },
+  { id: 'bag_expand',    icon: `${BASE}assets/ui/icon_pack.png`,       stat: () => '单袋出土遗物 5 -> 7 件' },
+  { id: 'triple_slash',  icon: `${BASE}assets/relics/R-022.png`,       stat: () => '解锁 3 袋叠撕一刀斩（×3 爆闪）' }
 ];
 
 function renderUpgradesModal() {
@@ -306,7 +308,7 @@ function renderUpgradesModal() {
   const pRow = document.createElement('div');
   pRow.className = 'up-row is-prestige';
   pRow.innerHTML = `
-    <div class="up-ico"><img src="/assets/ui/icon_shard.png" alt="" /></div>
+    <div class="up-ico"><img src="${BASE}assets/ui/icon_shard.png" alt="" /></div>
     <div class="up-body">
       <div class="up-name" style="color:#5CE1D6;">银河升格 · Prestige</div>
       <div class="up-sub">${reward > 0
@@ -412,7 +414,7 @@ function renderArchive() {
       const grade = getConditionGrade(count);
       item.className = 'arc-item' + (relic.crown ? ' is-crown' : '');
       item.innerHTML = `
-        <img src="/assets/relics/${relic.id}.png" alt="${relic.name}" loading="lazy" />
+        <img src="${BASE}assets/relics/${relic.id}.png" alt="${relic.name}" loading="lazy" />
         <div class="arc-name">${relic.name}</div>
         <div class="arc-lv">${grade.code} ×${count}</div>
       `;
@@ -420,7 +422,7 @@ function renderArchive() {
     } else {
       item.className = 'arc-item locked';
       item.innerHTML = `
-        <img src="/assets/relics/${relic.id}.png" alt="???" loading="lazy" />
+        <img src="${BASE}assets/relics/${relic.id}.png" alt="???" loading="lazy" />
         <div class="arc-name">???</div>
         <div class="arc-lv">${relic.id}</div>
       `;

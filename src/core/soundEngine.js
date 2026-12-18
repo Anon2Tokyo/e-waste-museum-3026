@@ -3,27 +3,29 @@
 // - 14 个预渲染 16-bit 复古游戏 WAV 音效，支持多复音并发、防爆音节流与自然微音高起伏
 // - 实时动态手撕铝箔袋物理摩擦音
 
+const BASE = import.meta.env.BASE_URL;
+
 const BGM_URLS = {
-  museum: '/assets/audio/bgm_museum.wav',
-  tree: '/assets/audio/bgm_dreamtree.wav',
-  unpack: '/assets/audio/bgm_unpack.wav'
+  museum: `${BASE}assets/audio/bgm_museum.wav`,
+  tree: `${BASE}assets/audio/bgm_dreamtree.wav`,
+  unpack: `${BASE}assets/audio/bgm_unpack.wav`
 };
 
 const SFX_URLS = {
-  click: '/assets/audio/sfx_click.wav',
-  coin: '/assets/audio/sfx_coin.wav',
-  coin_vip: '/assets/audio/sfx_coin_vip.wav',
-  upgrade: '/assets/audio/sfx_upgrade.wav',
-  prestige: '/assets/audio/sfx_prestige.wav',
-  bell: '/assets/audio/sfx_bell.wav',
-  swipe: '/assets/audio/sfx_swipe.wav',
-  burst_normal: '/assets/audio/sfx_burst_normal.wav',
-  burst_rare: '/assets/audio/sfx_burst_rare.wav',
-  burst_crown: '/assets/audio/sfx_burst_crown.wav',
-  reveal_r: '/assets/audio/sfx_reveal_r.wav',
-  reveal_sr: '/assets/audio/sfx_reveal_sr.wav',
-  reveal_ssr: '/assets/audio/sfx_reveal_ssr.wav',
-  reveal_crown: '/assets/audio/sfx_reveal_crown.wav'
+  click: `${BASE}assets/audio/sfx_click.wav`,
+  coin: `${BASE}assets/audio/sfx_coin.wav`,
+  coin_vip: `${BASE}assets/audio/sfx_coin_vip.wav`,
+  upgrade: `${BASE}assets/audio/sfx_upgrade.wav`,
+  prestige: `${BASE}assets/audio/sfx_prestige.wav`,
+  bell: `${BASE}assets/audio/sfx_bell.wav`,
+  swipe: `${BASE}assets/audio/sfx_swipe.wav`,
+  burst_normal: `${BASE}assets/audio/sfx_burst_normal.wav`,
+  burst_rare: `${BASE}assets/audio/sfx_burst_rare.wav`,
+  burst_crown: `${BASE}assets/audio/sfx_burst_crown.wav`,
+  reveal_r: `${BASE}assets/audio/sfx_reveal_r.wav`,
+  reveal_sr: `${BASE}assets/audio/sfx_reveal_sr.wav`,
+  reveal_ssr: `${BASE}assets/audio/sfx_reveal_ssr.wav`,
+  reveal_crown: `${BASE}assets/audio/sfx_reveal_crown.wav`
 };
 
 class SoundEngine {
