@@ -137,7 +137,7 @@ export class MuseumCanvas {
   }
 
   triggerSonarPulse(x = this.w / 2, y = (this.crowdTopY + this.crowdBotY) / 2) {
-    soundEngine.playClick();
+    soundEngine.playBell();
     this.pulses.push({ x, y, r: 8, maxR: 88, life: 0.42 });
     if (this.pedestals.some(p => p.item)) {
       const burst = this.visitors.length < 180 ? 5 : 2;

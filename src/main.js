@@ -142,6 +142,11 @@ function setOverlay(name) {
   unpackStage.setActive(name === 'unpack');
   skillTree.setActive(name === 'tree');
 
+  // 按当前场景平滑 Crossfade 切换三首 16-bit BGM
+  if (name === 'tree') soundEngine.setScene('tree');
+  else if (name === 'unpack') soundEngine.setScene('unpack');
+  else soundEngine.setScene('museum');
+
   if (name === 'unpack') {
     renderStratumReadout();
   } else if (name === 'upgrades') {
@@ -312,7 +317,7 @@ function renderUpgradesModal() {
   `;
   pRow.querySelector('button').onclick = () => {
     if (gameState.performPrestige()) {
-      soundEngine.playUpgrade();
+      soundEngine.playPrestige();
       museum.syncExhibits();
       renderUpgradesModal();
       renderMainHud();
@@ -343,7 +348,7 @@ function renderTreeTooltip(nodeId) {
     ttBuyBtn.disabled = reward <= 0;
     ttBuyBtn.onclick = () => {
       if (gameState.performPrestige()) {
-        soundEngine.playUpgrade();
+        soundEngine.playPrestige();
         skillTree.emitNodeUpgradeBurst('core');
         museum.syncExhibits();
         renderTreeTooltip('core');
