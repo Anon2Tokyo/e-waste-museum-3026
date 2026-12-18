@@ -19,8 +19,8 @@ function buildBagGeo(w, h, segX, segY, vStart, vEnd, sideSign = 1, bulge = 0.17)
     uv.setXY(i, sideSign > 0 ? u : 1 - u, gv);
 
     const crimp = THREE.MathUtils.smoothstep(gv, 0.06, 0.16) * (1 - THREE.MathUtils.smoothstep(gv, 0.84, 0.94));
-    const ex = Math.sin(u * Math.PI);
-    const ey = Math.sin(gv * Math.PI);
+    const ex = Math.max(0, Math.sin(THREE.MathUtils.clamp(u, 0, 1) * Math.PI));
+    const ey = Math.max(0, Math.sin(THREE.MathUtils.clamp(gv, 0, 1) * Math.PI));
     const wrinkle = Math.sin(u * 18 + gv * 7) * 0.007 * crimp;
     const z = sideSign * (0.014 + bulge * Math.pow(ex, 0.65) * Math.pow(ey, 0.55) * crimp + wrinkle);
     pos.setZ(i, z);

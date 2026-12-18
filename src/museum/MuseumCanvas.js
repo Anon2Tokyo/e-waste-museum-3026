@@ -43,9 +43,11 @@ export class MuseumCanvas {
   resize() {
     const parent = this.canvas.parentElement;
     if (!parent) return;
+    const rect = parent.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.w = Math.max(320, parent.clientWidth);
-    this.h = Math.max(320, parent.clientHeight);
+    this.w = Math.round(rect.width);
+    this.h = Math.round(rect.height);
     this.canvas.width = Math.round(this.w * dpr);
     this.canvas.height = Math.round(this.h * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

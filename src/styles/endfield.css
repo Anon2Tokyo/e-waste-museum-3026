@@ -37,6 +37,7 @@
 
 html, body {
   width: 100%;
+  max-width: 100vw;
   height: 100%;
   overflow: hidden;
   background: var(--ef-paper);
@@ -284,6 +285,8 @@ body.ef {
 
 /* ===== VIEW 1: 拆封台 ===== */
 #unpack-canvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   display: block;
@@ -458,10 +461,14 @@ body.ef {
   background: rgba(244, 244, 242, 0.94);
   pointer-events: auto;
   overflow-y: auto;
-  padding: 18px 14px 24px;
+  overflow-x: hidden;
+  width: 100%;
+  max-width: 100%;
+  padding: 16px 14px 24px;
 }
 
 .summary-wrap {
+  width: 100%;
   max-width: 680px;
   margin: 0 auto;
   display: flex;
@@ -484,12 +491,21 @@ body.ef {
 
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
+  width: 100%;
+}
+
+@media (min-width: 720px) {
+  .summary-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
 }
 
 .sum-card {
   position: relative;
+  min-width: 0;
+  overflow: hidden;
   border: 1.5px solid var(--ef-ink);
   background: #FFFFFF;
   cursor: pointer;
@@ -513,8 +529,8 @@ body.ef {
 
 .sum-badge {
   position: absolute;
-  top: 4px;
-  left: 4px;
+  bottom: 4px;
+  right: 4px;
   background: var(--ef-signal);
   color: var(--ef-ink);
   font-family: var(--font-ui);
@@ -624,10 +640,14 @@ body.ef {
   position: relative;
   flex: 1;
   width: 100%;
+  min-width: 0;
+  min-height: 0;
   overflow: hidden;
 }
 
 #museum-canvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   display: block;
